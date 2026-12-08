@@ -4,7 +4,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Github, BookOpen, Globe } from "lucide-react";
+import { LogOut, Github, Globe } from "lucide-react";
 
 // Internal component imports
 import { Button } from "@/components/ui/button";
@@ -127,12 +127,6 @@ export default function Header() {
                   </p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/blog" target="_blank" rel="noopener noreferrer" className="flex items-center">
-                    <BookOpen className="h-4 w-4 mr-2" />
-                    Blog
-                  </Link>
-                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <a 
                     href="https://github.com/omnilens/OmniLens"

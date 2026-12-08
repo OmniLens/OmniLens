@@ -4,7 +4,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutGrid, LogOut, Github, BookOpen, FileText, Globe } from "lucide-react";
+import { LayoutGrid, LogOut, Github, FileText, Globe } from "lucide-react";
 
 // Internal component imports
 import {
@@ -230,12 +230,6 @@ export function AppSidebar() {
                     {session.user?.name || 'User'}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link href="/blog" target="_blank" rel="noopener noreferrer" className="flex items-center cursor-pointer">
-                      <BookOpen className="h-4 w-4 mr-2" />
-                      Blog
-                    </Link>
-                  </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/changelog" className="flex items-center justify-between cursor-pointer w-full">
                       <div className="flex items-center">

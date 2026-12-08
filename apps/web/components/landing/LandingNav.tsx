@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { BlogIcon, GitHubIcon } from "./icons";
+import { GitHubIcon } from "./icons";
 
 interface LandingNavProps {
   /** When true, hides Sign In and Get Started buttons (e.g. on login page) */
@@ -26,12 +26,6 @@ export function LandingNav({ hideAuthButtons = false }: LandingNavProps) {
       </Link>
 
       <ul className="nav-links">
-        <li>
-          <Link href="/blog" target="_blank" rel="noopener noreferrer">
-            <BlogIcon />
-            Blog
-          </Link>
-        </li>
         <li>
           <a
             href="https://github.com/omnilens/OmniLens"
