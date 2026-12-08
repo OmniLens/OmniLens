@@ -1,6 +1,5 @@
 export { OmniLensLogo } from "./OmniLensLogo";
 export { GitHubIcon } from "./GitHubIcon";
-export { BlogIcon } from "./BlogIcon";
 export { ArrowRightIcon } from "./ArrowRightIcon";
 export { AddIcon } from "./AddIcon";
 export { WorkflowIcon } from "./WorkflowIcon";

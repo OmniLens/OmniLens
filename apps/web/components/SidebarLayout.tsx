@@ -64,8 +64,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   // Routes that should not show the sidebar
   const noSidebarRoutes = ['/', '/login', '/changelog'];
-  const isBlogPage = pathname?.startsWith('/blog');
-  const shouldShowSidebar = session && !isPending && !noSidebarRoutes.includes(pathname || '') && !isBlogPage;
+  const shouldShowSidebar = session && !isPending && !noSidebarRoutes.includes(pathname || '');
 
   // Compute desired sidebar state based on current pathname
   const isDashboardPage = pathname === '/dashboard';

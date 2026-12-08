@@ -17,7 +17,6 @@ Connect your GitHub account and start tracking your workflow performance today.
 [www.omnilens.xyz](https://www.omnilens.xyz)
 
 You can read more about OmniLens here:
-- [Blog](https://www.omnilens.xyz/blog), powered by [Marble](https://marblecms.com/) 🤍
 - [Documentation](https://omnilens-626cb878.mintlify.app/home), powered by [Mintlify](https://www.mintlify.com/) 💚
 
 ## Features
