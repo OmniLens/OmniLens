@@ -20,7 +20,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.integration.test.ts"],
-    exclude: ["node_modules/**", "e2e/**", ".next/**"],
+    exclude: ["node_modules/**", ".next/**"],
     // DB round-trips (the 12-repo limit test inserts 12 rows) plus cold CI
     // Postgres start-up need more headroom than the 5s default.
     testTimeout: 30_000,

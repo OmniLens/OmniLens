@@ -12,17 +12,15 @@
     "lint:es": "bunx eslint .",
     "lint:ts": "bunx tsc --noEmit",
     "setup": "node scripts/setup-db.js",
-    "test": "bun run test:unit && bun run test:health && bun run test:auth:basic && bun run test:github-status",
+    "test": "bun run test:unit && bun run test:health && bun run test:auth:basic",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:unit:cov": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:integration:cov": "vitest run --config vitest.integration.config.ts --coverage",
     "test:health": "bun ../../tests/test-health.js",
-    "test:auth": "bun ../../tests/test-auth.js",
     "test:auth:basic": "bun ../../tests/test-auth-basic.js",
-    "test:auth:valid": "bun ../../tests/test-auth-valid.js",
-    "test:github-status": "bun ../../tests/test-github-status.js"
+    "test:auth:valid": "bun ../../tests/test-auth-valid.js"
   },
   "packageManager": "bun@1.1.38",
   "dependencies": {

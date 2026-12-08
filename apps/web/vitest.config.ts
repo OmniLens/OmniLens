@@ -18,7 +18,7 @@ export default defineConfig({
     include: ["**/*.test.ts"],
     // Integration tests (*.integration.test.ts) need a live DB and run under
     // vitest.integration.config.ts — keep them out of the fast, DB-free unit run.
-    exclude: ["node_modules/**", "e2e/**", ".next/**", "**/*.integration.test.ts"],
+    exclude: ["node_modules/**", ".next/**", "**/*.integration.test.ts"],
     env: {
       TZ: "UTC",
     },

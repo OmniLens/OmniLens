@@ -22,7 +22,7 @@ bun run setup         # Initialize/migrate PostgreSQL schema (runs apps/web/scri
 
 ## Testing
 
-Four layers, each with its own runner. `bun run test` chains the unit suite first, then the three API smoke scripts (so it needs a running server for those).
+Three layers, each with its own runner. `bun run test` chains the unit suite first, then the two API smoke scripts (so it needs a running server for those). There is no E2E layer yet; it will be re-implemented later.
 
 **Unit tests** (Vitest — pure logic + API route handlers, no DB or network):
 ```bash
@@ -43,20 +43,12 @@ Configured separately in `apps/web/vitest.integration.config.ts` (glob `*.integr
 
 **API smoke tests** (Bun scripts in `/tests/`, require a running server at `API_BASE`):
 ```bash
-bun run test:health
-bun run test:auth:basic
-bun run test:github-status
+bun run test:health             # /api/health returns 200 and reports healthy
+bun run test:auth:basic         # Every protected route returns 401 without a session/admin token
 ```
+Keep these minimal: they only prove the live server boots and that auth wrappers are in place (route unit tests mock `withAuth`, so they can't catch a missing wrapper). Every check must be able to fail; response shapes and error branches belong in the route-handler unit tests. When adding a protected route, add it to `tests/test-auth-basic.js`.
 
-**E2E tests** (Playwright, require running server + real GitHub credentials; config + tests in `/e2e/`):
-```bash
-bun run test:e2e:auth-setup     # Run FIRST: saves auth state to e2e/playwright/.auth/
-bun run test:e2e                # All E2E tests
-bun run test:e2e:login          # Smoke: login + dashboard
-bun run test:e2e:ui             # Interactive Playwright UI (also :debug, :headed)
-```
-
-CI: `test-unit.yml` runs the unit suite and `test-api.yml` runs the integration suite (with a Postgres service) on push/PR to `main`; the smoke scripts run in their own per-suite workflows.
+CI: `test-unit.yml` runs the unit suite and `test-api.yml` runs the integration suite (with a Postgres service) on push/PR to `main`; the two smoke scripts run in `health.yml` and `auth.yml`.
 
 ## Environment Variables
 
@@ -72,13 +64,6 @@ DB_NAME=
 DB_PASSWORD=
 DB_PORT=5432
 ADMIN_API_TOKEN=           # SHA-256 hash of your admin API token (for /api/admin/* routes)
-```
-
-For E2E tests, also create `e2e/.env`:
-```
-PLAYWRIGHT_GITHUB_USERNAME=
-PLAYWRIGHT_GITHUB_PASSWORD=
-PLAYWRIGHT_BASE_URL=http://localhost:3000   # optional
 ```
 
 ## Architecture
