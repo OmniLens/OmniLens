@@ -9,7 +9,7 @@ process.env.TZ = "UTC";
 export default defineConfig({
   resolve: {
     alias: {
-      // Mirror the tsconfig "@/*" -> "./*" path mapping (apps/web root).
+      // Mirror the tsconfig "@/*" -> "./*" path mapping (repo root).
       "@": resolve(__dirname, "."),
     },
   },

@@ -6,14 +6,14 @@ import { defineConfig } from "vitest/config";
 // against a live PostgreSQL instance. Kept SEPARATE from vitest.config.ts so the
 // pure-unit suite (test:unit) stays fast and database-free in CI.
 //
-// Locally this reads DB_* from apps/web/.env; in CI the workflow injects them
+// Locally this reads DB_* from .env; in CI the workflow injects them
 // (dotenv does not override already-set process.env vars).
 loadEnv({ path: resolve(__dirname, ".env") });
 
 export default defineConfig({
   resolve: {
     alias: {
-      // Mirror the tsconfig "@/*" -> "./*" path mapping (apps/web root).
+      // Mirror the tsconfig "@/*" -> "./*" path mapping (repo root).
       "@": resolve(__dirname, "."),
     },
   },

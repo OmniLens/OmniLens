@@ -29,7 +29,6 @@ jobs:
 
       - name: 🤏 Run unit tests with coverage
         run: bun run test:unit:cov
-        working-directory: apps/web
         env:
           NODE_ENV: test
 
@@ -38,7 +37,7 @@ jobs:
         if: always()
         with:
           name: unit-coverage
-          path: apps/web/coverage/
+          path: coverage/
           retention-days: 7
 
       - name: 📈 Coverage summary

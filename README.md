@@ -1,4 +1,4 @@
-<img src="apps/web/public/omnilens_optimized.jpeg" alt="OmniLens" width="300" height="300" />
+<img src="public/omnilens_optimized.jpeg" alt="OmniLens" width="300" height="300" />
 
 # OmniLens
 
