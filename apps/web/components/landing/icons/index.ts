@@ -1,9 +1,0 @@
-export { OmniLensLogo } from "./OmniLensLogo";
-export { GitHubIcon } from "./GitHubIcon";
-export { ArrowRightIcon } from "./ArrowRightIcon";
-export { AddIcon } from "./AddIcon";
-export { WorkflowIcon } from "./WorkflowIcon";
-export { CheckIcon } from "./CheckIcon";
-export { GridIcon } from "./GridIcon";
-export { ListIcon } from "./ListIcon";
-export { GreenDotIcon } from "./GreenDotIcon";

@@ -26,9 +26,9 @@ export function generateMetadata(): Metadata {
       description,
     },
     icons: {
-      icon: "/omnilens.jpeg",
-      shortcut: "/omnilens.jpeg",
-      apple: "/omnilens.jpeg",
+      icon: "/omnilens.png",
+      shortcut: "/omnilens.png",
+      apple: "/omnilens.png",
     },
   };
 }

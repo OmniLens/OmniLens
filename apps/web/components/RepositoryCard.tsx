@@ -1,5 +1,5 @@
 // External library imports
-import { AlertCircle, Trash2 } from "lucide-react";
+import { AlertCircle, Lock, Trash2 } from "lucide-react";
 
 // Internal component imports
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -66,11 +66,6 @@ export default function RepositoryCard({
       className={`repository-card relative h-full flex flex-col transition-all duration-200 bg-card ${
         hasError ? 'border-red-500 hover:border-red-400' : 'hover:shadow-md'
       }`}
-      style={
-        !hasError && visibility === 'private'
-          ? { borderColor: 'rgba(245,158,11,0.4)' }
-          : undefined
-      }
     >
       {/* Card Header - Avatar, name, public badge, delete button (mockup style) */}
       <CardHeader className="pb-3">
@@ -86,20 +81,11 @@ export default function RepositoryCard({
           <span className="drc-name min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
             {repoPath || formatRepoDisplayName(displayName)}
           </span>
-          {/* Public/Private badge - aligns with website typography */}
-          {visibility && (
-            <span
-              className="drc-pub-badge flex flex-shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs"
-              style={visibility === 'private'
-                ? { borderColor: 'rgba(245,158,11,0.35)', backgroundColor: 'rgba(245,158,11,0.1)', color: '#f59e0b' }
-                : { borderColor: 'rgba(77,159,255,0.15)', backgroundColor: 'rgba(77,159,255,0.08)', color: '#4d9fff' }
-              }
-            >
-              <span
-                className="drc-pub-dot h-1 w-1 rounded-full"
-                style={{ backgroundColor: visibility === 'private' ? '#f59e0b' : '#4d9fff' }}
-              />
-              {visibility === 'private' ? 'Private' : 'Public'}
+          {/* Private badge - flag the exception (public repos are unmarked), matches website mockup */}
+          {visibility === 'private' && (
+            <span className="drc-pub-badge flex flex-shrink-0 items-center gap-1.5 rounded-md border border-border bg-white/5 px-2 py-0.5 text-xs font-medium text-white">
+              <Lock className="h-3 w-3 flex-shrink-0" />
+              Private
             </span>
           )}
           {/* Error indicator */}

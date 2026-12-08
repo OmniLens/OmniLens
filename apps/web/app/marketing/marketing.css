@@ -1,0 +1,338 @@
+/* Marketing / product-image stage for OmniLens.
+   Frames render at a true 16:9; all interior sizing is in cqw (container query
+   width) so a frame is pixel-identical whether previewed on-page or exported at
+   1600×900. Matches the OmniLens site: Geist Mono body, Instrument Serif display,
+   mint brand accent (#00e5a0), near-black canvas (#070707). */
+
+:root {
+  --mk-bg: #070707;
+  --mk-text: #e2e2e2;
+  --mk-muted: #888;
+  --mk-muted2: #555;
+  --mk-accent: #00e5a0;
+  --mk-accent2: #4d9fff;
+  --mk-mono: "Geist Mono", ui-monospace, "Courier New", monospace;
+  --mk-serif: "Instrument Serif", Georgia, serif;
+}
+
+.mk-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(120% 80% at 50% -10%, rgba(0, 229, 160, 0.07), transparent 60%),
+    var(--mk-bg);
+  color: var(--mk-text);
+  padding: 72px 32px 120px;
+  font-family: var(--mk-mono);
+}
+
+.mk-page-head {
+  max-width: 1100px;
+  margin: 0 auto 56px;
+}
+
+.mk-back {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--mk-muted);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.mk-back:hover { color: var(--mk-accent); }
+
+.mk-page-title {
+  font-family: var(--mk-serif);
+  font-weight: 400;
+  font-size: 48px;
+  letter-spacing: -0.02em;
+  color: #fff;
+  margin: 18px 0 10px;
+}
+.mk-page-title em {
+  font-style: italic;
+  background: linear-gradient(135deg, var(--mk-accent), var(--mk-accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.mk-page-sub {
+  color: var(--mk-muted);
+  font-size: 15px;
+  max-width: 600px;
+  line-height: 1.7;
+}
+
+.mk-asset {
+  max-width: 1100px;
+  margin: 0 auto 72px;
+}
+
+.mk-asset-label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.mk-asset-label .name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--mk-text);
+}
+.mk-asset-label .dim {
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  color: var(--mk-muted);
+}
+
+/* Export mode — single full-bleed frame at exactly 1600×900 */
+.mk-export { margin: 0; padding: 0; background: #000; }
+/* Hide dev-only floating UI so it never lands in an exported image */
+body:has(.mk-export) nextjs-portal,
+body:has(.mk-export) .tsqd-parent-container,
+body:has(.mk-export) [aria-label*="Tanstack" i],
+body:has(.mk-export) [aria-label*="query devtools" i] { display: none !important; }
+.mk-stage--bare { border-radius: 0; box-shadow: none; max-width: none; }
+.mk-export .mk-blob,
+.mk-export .mk-copy,
+.mk-export .mk-product { animation: none !important; }
+
+/* The container that defines 1cqw */
+.mk-stage {
+  container-type: inline-size;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.mk-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  isolation: isolate;
+  color: #f0f0f0;
+  font-family: var(--mk-mono);
+}
+
+/* ── Background layers ── */
+.mk-bg { position: absolute; inset: 0; z-index: 0; }
+
+.mk-bg--pro {
+  background:
+    radial-gradient(115% 120% at 84% 6%, rgba(0, 229, 160, 0.18), transparent 46%),
+    radial-gradient(95% 105% at 4% 104%, rgba(77, 159, 255, 0.10), transparent 52%),
+    radial-gradient(140% 140% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.6)),
+    linear-gradient(155deg, #07100d 0%, #070708 55%, #08090c 100%);
+}
+
+.mk-blob {
+  position: absolute; z-index: 1;
+  width: 46cqw; height: 46cqw;
+  right: -8cqw; top: -12cqw;
+  filter: blur(7cqw);
+  background: radial-gradient(circle, rgba(0, 229, 160, 0.34), transparent 62%);
+  animation: mk-drift 9s ease-in-out infinite;
+}
+
+.mk-grain {
+  position: absolute; inset: 0; z-index: 6; pointer-events: none;
+  opacity: 0.045; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes mk-drift {
+  0%, 100% { transform: translate(0, 0); opacity: 0.9; }
+  50%      { transform: translate(-1.5cqw, 1.5cqw); opacity: 1; }
+}
+
+/* ── Content grid ── */
+.mk-content {
+  position: absolute; inset: 0; z-index: 4;
+  display: grid;
+  grid-template-columns: 1.02fr 0.98fr;
+  align-items: center;
+  gap: 4cqw;
+  padding: 6.2cqw 6.6cqw;
+}
+
+/* ── Copy column ── */
+.mk-copy { animation: mk-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+.mk-brand {
+  display: flex; align-items: center; gap: 0.85cqw;
+  margin-bottom: 2.4cqw;
+}
+.mk-brand svg { width: 2.3cqw; height: 2.3cqw; color: var(--mk-accent); }
+.mk-brand-name { font-weight: 600; font-size: 1.7cqw; letter-spacing: -0.01em; color: #fff; }
+
+.mk-eyebrow {
+  display: inline-flex; align-items: center; gap: 0.7cqw;
+  font-size: 1.0cqw; font-weight: 500; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--mk-accent);
+  padding: 0.5cqw 1.1cqw;
+  border: 1px solid rgba(0, 229, 160, 0.32);
+  border-radius: 100px;
+  background: rgba(0, 229, 160, 0.07);
+  margin-bottom: 2cqw;
+}
+.mk-eyebrow .dot {
+  width: 0.6cqw; height: 0.6cqw; border-radius: 50%;
+  background: var(--mk-accent);
+  box-shadow: 0 0 1cqw rgba(0, 229, 160, 0.8);
+}
+
+.mk-title {
+  font-family: var(--mk-serif);
+  font-weight: 400; font-size: 6cqw; line-height: 1.04;
+  letter-spacing: -0.02em; color: #fff;
+}
+.mk-title em {
+  font-style: italic;
+  background: linear-gradient(135deg, var(--mk-accent), var(--mk-accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.mk-sub {
+  font-size: 1.55cqw; line-height: 1.55;
+  color: #a9a9a9; margin-top: 1.9cqw; max-width: 33cqw;
+}
+
+.mk-feats {
+  list-style: none; margin-top: 2.6cqw; padding: 0;
+  display: flex; flex-direction: column; gap: 1.05cqw;
+}
+.mk-feats li {
+  display: flex; align-items: center; gap: 1cqw;
+  font-size: 1.4cqw; color: #d6d6d6;
+}
+.mk-feats svg { width: 1.7cqw; height: 1.7cqw; color: var(--mk-accent); flex-shrink: 0; }
+
+.mk-price {
+  display: flex; align-items: baseline; gap: 0.8cqw; margin-top: 3.2cqw;
+}
+.mk-price-val { font-weight: 600; font-size: 4.8cqw; letter-spacing: -0.04em; color: #fff; }
+.mk-price-per { font-size: 1.35cqw; color: var(--mk-muted); }
+
+/* ── Product column ── */
+.mk-product {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  animation: mk-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s both;
+}
+
+/* faux browser window */
+.mk-win {
+  width: 37cqw; position: relative; z-index: 2;
+  background: linear-gradient(180deg, rgba(20, 20, 22, 0.98), rgba(11, 11, 13, 0.99));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 1.4cqw;
+  overflow: hidden;
+  box-shadow:
+    0 3cqw 6cqw rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(12px);
+}
+
+.mk-titlebar {
+  display: flex; align-items: center; gap: 1cqw;
+  height: 2.8cqw; padding: 0 1.3cqw;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.mk-wdot { width: 0.85cqw; height: 0.85cqw; border-radius: 50%; }
+.mk-wdot.r { background: #ff5f56; }
+.mk-wdot.y { background: #ffbd2e; }
+.mk-wdot.g { background: #27c93f; }
+.mk-tb-url {
+  margin-left: 0.8cqw;
+  font-size: 0.95cqw; color: var(--mk-muted);
+  letter-spacing: 0.01em;
+}
+
+.mk-win-body { padding: 1.8cqw; }
+
+/* repository card */
+.mk-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 1cqw;
+  padding: 1.6cqw;
+}
+
+.mk-card-head {
+  display: flex; align-items: center; gap: 0.9cqw;
+  margin-bottom: 1.4cqw;
+}
+.mk-avatar {
+  width: 2.2cqw; height: 2.2cqw; border-radius: 0.5cqw;
+  background: linear-gradient(135deg, var(--mk-accent), var(--mk-accent2));
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.mk-avatar svg { width: 1.3cqw; height: 1.3cqw; color: #04140f; }
+.mk-card-name { font-weight: 500; font-size: 1.35cqw; color: #fff; letter-spacing: -0.01em; }
+.mk-lock {
+  display: inline-flex; align-items: center; gap: 0.4cqw;
+  margin-left: auto;
+  font-size: 0.85cqw; color: var(--mk-muted);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 100px; padding: 0.25cqw 0.7cqw;
+}
+.mk-lock svg { width: 0.9cqw; height: 0.9cqw; }
+
+.mk-rate-row {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 1.0cqw; color: var(--mk-muted); margin-bottom: 0.65cqw;
+}
+.mk-rate-val { font-weight: 600; font-size: 1.1cqw; color: var(--mk-accent); }
+.mk-bar {
+  height: 0.55cqw; border-radius: 1cqw;
+  background: rgba(255, 255, 255, 0.06); overflow: hidden;
+}
+.mk-bar i {
+  display: block; height: 100%; border-radius: 1cqw;
+  background: linear-gradient(90deg, #00b37e, var(--mk-accent));
+  box-shadow: 0 0 1.2cqw rgba(0, 229, 160, 0.55);
+}
+
+/* run strip — signature OmniLens visual */
+.mk-runstrip {
+  display: flex; gap: 0.35cqw;
+  margin-top: 1.5cqw;
+}
+.mk-runstrip i {
+  flex: 1; height: 3.4cqw; border-radius: 0.3cqw;
+}
+.mk-seg-pass { background: linear-gradient(180deg, #00e5a0, #00b37e); box-shadow: 0 0 0.6cqw rgba(0, 229, 160, 0.35); }
+.mk-seg-run  { background: linear-gradient(180deg, #4d9fff, #2f6fd0); box-shadow: 0 0 0.8cqw rgba(77, 159, 255, 0.5); }
+.mk-seg-fail { background: linear-gradient(180deg, #ff6b6b, #c93b3b); }
+.mk-seg-idle { background: rgba(255, 255, 255, 0.07); }
+
+/* stat footer */
+.mk-stats {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9cqw;
+  margin-top: 1.6cqw; padding-top: 1.4cqw;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.mk-stat .k {
+  font-size: 0.8cqw; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--mk-muted2);
+}
+.mk-stat .v { font-size: 1.4cqw; font-weight: 600; color: #fff; margin-top: 0.3cqw; }
+.mk-stat .v.accent { color: var(--mk-accent); }
+
+@keyframes mk-rise {
+  from { opacity: 0; transform: translateY(2cqw); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-blob, .mk-copy, .mk-product { animation: none; }
+}

@@ -4,21 +4,43 @@
 import React, { useMemo, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, RefreshCw, GitBranch } from "lucide-react";
+import {
+  ArrowLeft,
+  RefreshCw,
+  ExternalLink,
+  GitBranch,
+  Cog,
+  Clock,
+  Timer,
+  CheckCircle,
+  TrendingUp,
+  TrendingDown,
+  AlertTriangle,
+  Flame,
+  Minus,
+  Play,
+} from "lucide-react";
+import { Bar, BarChart, XAxis } from "recharts";
 
 // Internal component imports
 import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/DatePicker";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  RunStrip,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+import { DatePicker } from "@/components/DatePicker";
+import GitHubStatusBanner from "@/components/GitHubStatusBanner";
+import CompactMetricsOverview from "@/components/CompactMetricsOverview";
+import { PassFailPieChart } from "@/components/dashboard/workflow-metrics";
+import {
   RunningSpotlight,
-  OverviewPanel,
   useNowTick,
   getRunLabel,
   getLabelColor,
   shortenTrigger,
   elapsedSeconds,
-  type RunLabel,
   type RunningSpotlightItem,
 } from "@/components/dashboard/run-ui";
 
@@ -28,6 +50,9 @@ import {
   useDateState,
   useRepositoryWorkflows,
   useWorkflowRuns,
+  useYesterdayWorkflowRuns,
+  useWorkflowJobCounts,
+  useWorkflowPassStreak,
   type WorkflowRun,
 } from "@/lib/hooks/use-repository-dashboard";
 
@@ -36,228 +61,348 @@ import {
   duration,
   formatRunTime,
   formatDuration,
-  getWorkflowDotClass,
   getWorkflowHealthLabel,
   getWorkflowPillClass,
+  getWorkflowTextClass,
   type WorkflowHealth,
 } from "@/lib/utils";
-
-// ============================================================================
-// Type Definitions
-// ============================================================================
-
-interface BranchStat {
-  name: string;
-  total: number;
-  passed: number;
-  failed: number;
-}
 
 // ============================================================================
 // Helper Functions
 // ============================================================================
 
-/** Accent treatment for the Latest Run card, keyed by the run's outcome. */
-function getRunAccent(label: RunLabel | null): {
-  border: string;
-  text: string;
-  dot: string;
-  word: string;
-} {
-  switch (label) {
-    case "PASS": return { border: "border-[#00e5a0]/25", text: "text-[#00e5a0]", dot: "bg-[#00e5a0]", word: "PASSED" };
-    case "FAIL": return { border: "border-red-500/30", text: "text-red-500", dot: "bg-red-500", word: "FAILED" };
-    case "RUN":  return { border: "border-[#4d9fff]/30", text: "text-[#4d9fff]", dot: "bg-[#4d9fff]", word: "RUNNING" };
-    case "SKIP": return { border: "border-amber-400/25", text: "text-amber-400", dot: "bg-amber-400", word: "SKIPPED" };
-    default:     return { border: "border-border", text: "text-muted-foreground/60", dot: "bg-muted-foreground/40", word: "—" };
+/** Outcome of a run set's most recent completed run. */
+function lastCompletedResult(runs: WorkflowRun[]): "success" | "failure" | null {
+  const completed = runs
+    .filter((r) => r.status === "completed")
+    .sort(
+      (a, b) =>
+        new Date(b.run_started_at).getTime() - new Date(a.run_started_at).getTime()
+    );
+  if (completed.length === 0) return null;
+  return completed[0].conclusion === "success" ? "success" : "failure";
+}
+
+/**
+ * Classify this workflow's health for the selected date against the previous
+ * day — the same improved/regressed/consistent/still-failing model the repo
+ * dashboard uses for its Workflow Health card, applied to a single workflow.
+ */
+function classifyTrend(
+  todayRuns: WorkflowRun[],
+  yesterdayRuns: WorkflowRun[]
+): WorkflowHealth {
+  const completed = todayRuns.filter((r) => r.status === "completed");
+  if (completed.length === 0) return "idle";
+
+  const yesterdayLast = lastCompletedResult(yesterdayRuns);
+  const allPass = completed.every((r) => r.conclusion === "success");
+  const allFail = completed.every((r) => r.conclusion === "failure");
+
+  if (allPass) return yesterdayLast === "failure" ? "improved" : "consistent";
+  if (allFail) return yesterdayLast === "success" ? "regressed" : "still_failing";
+
+  // Mixed day — weigh the latest result against yesterday's close
+  const todayLast = lastCompletedResult(completed);
+  const s = completed.filter((r) => r.conclusion === "success").length;
+  const f = completed.filter((r) => r.conclusion === "failure").length;
+  if (yesterdayLast === null) return s > f ? "improved" : "regressed";
+  if (yesterdayLast === "failure" && todayLast === "success") return "improved";
+  if (yesterdayLast === "success" && todayLast === "failure") return "regressed";
+  if (yesterdayLast === "success") return s > f ? "consistent" : "regressed";
+  return s > f ? "improved" : "still_failing";
+}
+
+/** Icon + color treatment for a trend value. */
+function getTrendIcon(health: WorkflowHealth, sizeClass = "h-4 w-4"): React.ReactNode {
+  switch (health) {
+    case "consistent":    return <CheckCircle className={`${sizeClass} text-green-500`} />;
+    case "improved":      return <TrendingUp className={`${sizeClass} text-blue-500`} />;
+    case "regressed":     return <TrendingDown className={`${sizeClass} text-orange-500`} />;
+    case "still_failing": return <AlertTriangle className={`${sizeClass} text-red-500`} />;
+    case "idle":          return <Minus className={`${sizeClass} text-muted-foreground`} />;
   }
 }
 
+/** Title-case a health label for inline display (e.g. "HEALTHY" → "Healthy"). */
+function trendDisplayLabel(health: WorkflowHealth): string {
+  const label = getWorkflowHealthLabel(health);
+  return label.charAt(0) + label.slice(1).toLowerCase();
+}
+
+/** First line of a commit message, for compact run-log display. */
+function commitSubject(run: WorkflowRun): string {
+  return run.head_commit?.message?.split("\n")[0] ?? "";
+}
+
 // ============================================================================
-// Sub-Components — Latest Run card
+// Sub-Components — card building blocks
 // ============================================================================
 
-/**
- * Latest Run card — the single-workflow analog of the repo "Needs Attention"
- * card. Surfaces the most recent run's outcome big and accent-colored, with a
- * live elapsed timer while running, today's run-strip, pass streak, and a
- * direct GitHub link to drill into the run.
- */
-function LatestRun({ runs, now }: { runs: WorkflowRun[]; now: number }) {
-  const latest = useMemo(() => {
-    if (runs.length === 0) return null;
-    return [...runs].sort(
-      (a, b) =>
-        new Date(b.run_started_at).getTime() - new Date(a.run_started_at).getTime()
-    )[0];
-  }, [runs]);
-
-  // Consecutive pass streak from the latest completed run backwards
-  const streak = useMemo(() => {
-    const completed = [...runs]
-      .filter((r) => r.status === "completed")
-      .sort((a, b) => new Date(b.run_started_at).getTime() - new Date(a.run_started_at).getTime());
-    let count = 0;
-    for (const r of completed) {
-      if (r.conclusion === "success") count++;
-      else break;
-    }
-    return count;
-  }, [runs]);
-
-  const label = latest ? getRunLabel(latest) : null;
-  const accent = getRunAccent(label);
-  const isRunning = label === "RUN";
-
-  const dur = latest
-    ? isRunning
-      ? formatDuration(elapsedSeconds(latest.run_started_at, now))
-      : latest.run_started_at && latest.updated_at
-      ? duration(latest.run_started_at, latest.updated_at)
-      : "—"
-    : "—";
-
+/** Icon + label + value row, matching the repo dashboard's Overview/Health cards. */
+function MetricRow({
+  icon,
+  label,
+  value,
+  valueClass = "font-medium",
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: React.ReactNode;
+  valueClass?: string;
+}) {
   return (
-    <div
-      className={`rounded-lg border bg-card flex flex-col flex-shrink-0 w-full lg:w-[300px] overflow-hidden ${accent.border}`}
-    >
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border flex-shrink-0">
-        <span className="text-sm font-normal text-muted-foreground">Latest run</span>
-        {isRunning && (
-          <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-[#4d9fff]">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-[#4d9fff]/60 animate-ping" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#4d9fff]" />
-            </span>
-            live
-          </span>
-        )}
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-3">
+        {icon}
+        <span className="text-sm">{label}</span>
       </div>
-
-      {latest === null ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-1 px-4 py-6 text-center">
-          <span className="text-2xl font-bold font-mono text-muted-foreground/50">—</span>
-          <span className="text-xs text-muted-foreground/60">No runs on this date</span>
-        </div>
-      ) : (
-        <div className="flex flex-1 flex-col px-4 py-4 gap-3">
-          {/* Outcome headline */}
-          <div className="flex items-center gap-3">
-            <span className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${accent.dot} ${isRunning ? "animate-pulse" : ""}`} />
-            <span className={`text-2xl font-bold font-mono tracking-tight ${accent.text}`}>
-              {accent.word}
-            </span>
-            <span
-              className={`ml-auto text-sm font-mono tabular-nums ${
-                isRunning ? "text-[#4d9fff] animate-pulse" : "text-muted-foreground/60"
-              }`}
-            >
-              {dur}
-            </span>
-          </div>
-
-          {/* Meta */}
-          <div className="flex flex-col gap-0.5 text-xs font-mono text-muted-foreground/60">
-            <span>
-              run #{latest.run_number} ·{" "}
-              {latest.run_started_at ? formatRunTime(latest.run_started_at) : "--:--"}
-            </span>
-            <span className="truncate">
-              {(latest.head_branch || "—") + " · " + shortenTrigger(latest.event || "")}
-            </span>
-          </div>
-
-          {/* Today's run-strip */}
-          <RunStrip runs={runs} />
-
-          {/* Footer — streak + GitHub link */}
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-xs font-mono text-muted-foreground/50">
-              {streak > 0 ? (
-                <span className="text-[#00e5a0]/80">{streak} pass streak</span>
-              ) : (
-                "no streak"
-              )}
-            </span>
-            {latest.html_url && (
-              <Link
-                href={latest.html_url}
-                target="_blank"
-                className="flex items-center gap-1 text-xs text-muted-foreground/50 hover:text-foreground transition-colors"
-              >
-                GitHub <ExternalLink className="h-3 w-3" />
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
+      <span className={`text-sm ${valueClass}`}>{value}</span>
     </div>
   );
 }
 
 // ============================================================================
-// Sub-Components — Live Feed
+// Sub-Components — Today card
 // ============================================================================
 
 /**
- * A single row in the live feed terminal.
- * Animates in with a staggered fade-up effect matching the signal ingestion mockup.
+ * Today card — CompactMetricsOverview (the exact content block of the
+ * workflow grid cards: daily success-rate bar + jobs/runs footer) rendered
+ * at a larger size, anchored by a tinted trend status band underneath.
  */
-function FeedRow({ run, index }: { run: WorkflowRun; index: number }) {
-  const label = getRunLabel(run);
-  const labelColor = getLabelColor(label);
-  const time = run.run_started_at ? formatRunTime(run.run_started_at) : "--:--";
-  const isActive = label === "RUN";
+function TodayCard({
+  trend,
+  jobCount,
+  passedRuns,
+  failedRuns,
+  inProgressRuns,
+  successRate,
+}: {
+  trend: WorkflowHealth;
+  jobCount: number;
+  passedRuns: number;
+  failedRuns: number;
+  inProgressRuns: number;
+  successRate: number;
+}) {
+  return (
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="text-xl">Today</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          <CompactMetricsOverview
+            totalWorkflows={jobCount}
+            passedRuns={passedRuns}
+            failedRuns={failedRuns}
+            inProgressRuns={inProgressRuns}
+            successRate={successRate}
+            primaryLabel="jobs"
+            primaryIcon={<Cog className="h-5 w-5 flex-shrink-0" />}
+            large
+          />
+          {/* Trend status band — tinted with the trend color so it anchors
+              the card bottom instead of floating as loose text */}
+          <div
+            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${getWorkflowPillClass(trend)} ${getWorkflowTextClass(trend)}`}
+          >
+            {getTrendIcon(trend, "h-4 w-4")}
+            {trendDisplayLabel(trend)}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
-  const dur =
-    isActive
-      ? "..."
-      : run.run_started_at && run.updated_at
-      ? duration(run.run_started_at, run.updated_at)
-      : "—";
+// ============================================================================
+// Sub-Components — Health card
+// ============================================================================
 
-  const branch = run.head_branch || "unknown";
-  const trigger = shortenTrigger(run.event || "");
+/**
+ * Health card — the single-workflow analog of the repo dashboard's Workflow
+ * Health card: pass streak plus the day's runtime and run totals. Same
+ * icon-row layout as the repo cards.
+ */
+function HealthCard({
+  streak,
+  streakCapped,
+  avgRuntimeSec,
+  totalRuntimeSec,
+  totalRuns,
+}: {
+  streak: number;
+  streakCapped: boolean;
+  avgRuntimeSec: number;
+  totalRuntimeSec: number;
+  totalRuns: number;
+}) {
+  return (
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="text-xl">Health</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          <MetricRow
+            icon={<Flame className="h-4 w-4 text-amber-500" />}
+            label="Pass streak"
+            value={
+              streak > 0 ? (
+                <span className="text-[#00e5a0] font-medium">
+                  {streak}
+                  {streakCapped ? "+" : ""} in a row
+                </span>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              )
+            }
+          />
+          <MetricRow
+            icon={<Timer className="h-4 w-4 text-blue-500" />}
+            label="Avg runtime"
+            value={avgRuntimeSec > 0 ? formatDuration(avgRuntimeSec) : "—"}
+          />
+          <MetricRow
+            icon={<Clock className="h-4 w-4 text-purple-500" />}
+            label="Total runtime"
+            value={totalRuntimeSec > 0 ? formatDuration(totalRuntimeSec) : "—"}
+          />
+          <MetricRow
+            icon={<Play className="h-4 w-4 text-green-500" />}
+            label="Total runs"
+            value={totalRuns > 0 ? totalRuns : "—"}
+          />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ============================================================================
+// Sub-Components — Runs by hour card
+// ============================================================================
+
+/** Per-workflow runs-by-hour chart — identical to the repo dashboard's card. */
+function RunsByHourCard({ runs }: { runs: WorkflowRun[] }) {
+  const hourData = useMemo(() => {
+    const hours = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      passed: 0,
+      failed: 0,
+      total: 0,
+    }));
+    runs.forEach((r) => {
+      if (!r.run_started_at) return;
+      const h = new Date(r.run_started_at).getHours();
+      hours[h].total++;
+      if (r.conclusion === "success") hours[h].passed++;
+      if (r.conclusion === "failure") hours[h].failed++;
+    });
+    return hours;
+  }, [runs]);
+
+  const noHourData = hourData.every((h) => h.total === 0);
 
   return (
-    <div
-      className="flex items-center gap-3 px-4 py-3 border-b border-white/[0.03] last:border-0 font-mono text-sm animate-in fade-in-0 slide-in-from-bottom-1 hover:bg-white/[0.04] transition-colors"
-      style={{
-        animationDelay: `${index * 0.08}s`,
-        animationFillMode: "forwards",
-        animationDuration: "0.2s",
-      }}
-    >
-      {/* Timestamp */}
-      <span className="text-muted-foreground/50 w-12 flex-shrink-0 tabular-nums">{time}</span>
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="text-xl">Runs by hour</CardTitle>
+      </CardHeader>
+      <CardContent className="w-full">
+        {noHourData ? (
+          <div className="flex items-center justify-center h-36">
+            <div className="text-center">
+              <div className="text-sm font-medium text-muted-foreground">No Data</div>
+              <div className="text-xs text-muted-foreground">No runs today</div>
+            </div>
+          </div>
+        ) : (
+          <ChartContainer
+            config={{
+              passed: { label: "Passed", color: "hsl(var(--chart-1))" },
+              failed: { label: "Failed", color: "hsl(var(--chart-2))" },
+            }}
+            className="h-36 w-full"
+          >
+            <BarChart
+              data={hourData.filter((h) => h.total > 0)}
+              margin={{ left: 0, right: 12, top: 5, bottom: 5 }}
+            >
+              <XAxis
+                dataKey="hour"
+                tickFormatter={(hour) => `${hour}:00`}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fontSize: 12 }}
+              />
+              <Bar dataKey="passed" stackId="runs" fill="var(--color-passed)" radius={[0, 0, 0, 0]} />
+              <Bar dataKey="failed" stackId="runs" fill="var(--color-failed)" radius={[2, 2, 0, 0]} />
+              <ChartTooltip
+                content={<ChartTooltipContent labelFormatter={() => "Runs"} />}
+                cursor={false}
+              />
+            </BarChart>
+          </ChartContainer>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
-      {/* Type label */}
-      <span className={`font-bold w-10 flex-shrink-0 tracking-wide ${labelColor}`}>{label}</span>
+// ============================================================================
+// Sub-Components — Run Log card
+// ============================================================================
 
-      {/* Run number */}
-      <span className="text-muted-foreground/40 w-10 flex-shrink-0 tabular-nums">#{run.run_number}</span>
+/** A single run row in the Run Log card. */
+function RunLogRow({ run, now }: { run: WorkflowRun; now: number }) {
+  const label = getRunLabel(run);
+  const isActive = label === "RUN";
+  const dur = isActive
+    ? formatDuration(elapsedSeconds(run.run_started_at, now))
+    : run.run_started_at && run.updated_at
+    ? duration(run.run_started_at, run.updated_at)
+    : "—";
 
-      {/* Branch */}
-      <span className="text-foreground/70 truncate flex-1 min-w-0">{branch}</span>
-
-      {/* Trigger */}
-      <span className="text-muted-foreground/40 w-36 flex-shrink-0 text-left truncate">{trigger}</span>
-
-      {/* Duration */}
+  return (
+    <div className="flex items-center gap-3 px-6 py-3 border-b border-border/50 last:border-0 text-sm hover:bg-muted/30 transition-colors">
+      <span className="font-mono text-muted-foreground w-12 flex-shrink-0 tabular-nums">
+        {run.run_started_at ? formatRunTime(run.run_started_at) : "--:--"}
+      </span>
+      <span className={`font-mono font-bold w-11 flex-shrink-0 ${getLabelColor(label)} ${isActive ? "animate-pulse" : ""}`}>
+        {label}
+      </span>
+      <span className="font-mono text-muted-foreground/60 w-14 flex-shrink-0 tabular-nums">
+        #{run.run_number}
+        {run.run_attempt > 1 && (
+          <span className="text-amber-400/80">·{run.run_attempt}</span>
+        )}
+      </span>
+      <span className="flex items-center gap-1.5 w-36 flex-shrink-0 min-w-0 text-foreground/80">
+        <GitBranch className="h-3 w-3 flex-shrink-0 text-muted-foreground/50" />
+        <span className="truncate">{run.head_branch || "—"}</span>
+      </span>
+      <span className="hidden lg:block flex-1 min-w-0 truncate text-muted-foreground">
+        {commitSubject(run) || "—"}
+      </span>
+      <span className="hidden sm:block lg:flex-none flex-1 font-mono text-xs text-muted-foreground/60 w-16 flex-shrink-0 truncate">
+        {shortenTrigger(run.event || "")}
+      </span>
       <span
-        className={`w-20 flex-shrink-0 text-right tabular-nums ${
-          isActive ? "text-[#4d9fff]/60 animate-pulse" : "text-muted-foreground/40"
+        className={`font-mono w-20 flex-shrink-0 text-right tabular-nums ${
+          isActive ? "text-[#4d9fff] animate-pulse" : "text-muted-foreground/60"
         }`}
       >
         {dur}
       </span>
-
-      {/* GitHub link */}
       {run.html_url ? (
         <Link
           href={run.html_url}
           target="_blank"
-          className="text-muted-foreground/30 hover:text-muted-foreground/70 transition-colors flex-shrink-0 p-1 rounded hover:bg-white/5"
+          className="text-muted-foreground/40 hover:text-foreground transition-colors flex-shrink-0 p-1 rounded hover:bg-muted"
+          aria-label={`Open run #${run.run_number} on GitHub`}
         >
           <ExternalLink className="h-4 w-4" />
         </Link>
@@ -269,18 +414,15 @@ function FeedRow({ run, index }: { run: WorkflowRun; index: number }) {
 }
 
 /**
- * Terminal-style live feed panel.
- * Shows all workflow runs for the selected date in reverse chronological order,
- * with a pulsing "ingesting" indicator when a run is active.
+ * Run Log card — every run of this workflow on the selected date, newest
+ * first, in the dashboard's card language.
  */
-function LiveFeed({
+function RunLogCard({
   runs,
-  isIngesting,
-  isLoading,
+  now,
 }: {
   runs: WorkflowRun[];
-  isIngesting: boolean;
-  isLoading: boolean;
+  now: number;
 }) {
   const sorted = useMemo(
     () =>
@@ -292,74 +434,44 @@ function LiveFeed({
   );
 
   return (
-    <div className="rounded-lg border border-border bg-card flex flex-col">
-      {/* Feed header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-normal text-muted-foreground">Live Feed</span>
-          <span className="text-[10px] text-muted-foreground/30 font-mono">—</span>
-          <span className="text-xs text-muted-foreground/40">
-            {isLoading ? "…" : `${runs.length} runs`}
-          </span>
-        </div>
-        {isIngesting ? (
-          <div className="flex items-center gap-1.5">
-            <div className="h-1.5 w-1.5 rounded-full bg-[#00e5a0] animate-pulse" />
-            <span className="text-xs text-[#00e5a0]/80">ingesting</span>
+    <Card className="w-full overflow-hidden lg:col-span-2 flex flex-col">
+      <CardHeader>
+        <CardTitle className="text-xl">Run Log</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0 flex-1">
+        {sorted.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-1 py-16">
+            <span className="text-sm font-medium text-muted-foreground">No runs on this date</span>
+            <span className="text-xs text-muted-foreground/60">
+              Pick another date or trigger the workflow on GitHub.
+            </span>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5">
-            <div className="h-1.5 w-1.5 rounded-full bg-[#4d9fff]/50" />
-            <span className="text-xs text-muted-foreground/50">live</span>
+          <div className="max-h-[480px] overflow-y-auto">
+            {sorted.map((run) => (
+              <RunLogRow key={run.id} run={run} now={now} />
+            ))}
           </div>
         )}
-      </div>
-
-      {/* Column headers */}
-      <div className="flex items-center gap-3 px-4 py-2 border-b border-white/[0.04] flex-shrink-0">
-        <span className="text-xs text-muted-foreground/40 w-12 flex-shrink-0">time</span>
-        <span className="text-xs text-muted-foreground/40 w-10 flex-shrink-0">type</span>
-        <span className="text-xs text-muted-foreground/40 w-10 flex-shrink-0">run</span>
-        <span className="text-xs text-muted-foreground/40 flex-1">branch</span>
-        <span className="text-xs text-muted-foreground/40 w-36 flex-shrink-0 text-left">trigger</span>
-        <span className="text-xs text-muted-foreground/40 w-20 flex-shrink-0 text-right">duration</span>
-        <span className="w-6 flex-shrink-0" />
-      </div>
-
-      {/* Feed body — three distinct states so overflow never shows on loading/empty */}
-      {isLoading ? (
-        <div className="flex items-center justify-center py-16 px-4">
-          <div className="flex items-center gap-2">
-            <div className="h-3.5 w-3.5 rounded-full border-2 border-[#4d9fff]/30 border-t-[#4d9fff] animate-spin" />
-            <span className="text-xs text-muted-foreground/40 font-mono">loading runs...</span>
-          </div>
-        </div>
-      ) : sorted.length === 0 ? (
-        <div className="flex items-center justify-center py-16 px-4">
-          <span className="text-sm text-muted-foreground/50 font-mono">— no runs recorded —</span>
-        </div>
-      ) : (
-        <div className="overflow-y-auto max-h-[480px] [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/20" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.1) transparent" }}>
-          {sorted.map((run, i) => (
-            <FeedRow key={run.id} run={run} index={i} />
-          ))}
-        </div>
-      )}
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 
 // ============================================================================
-// Sub-Components — Branch Breakdown
+// Sub-Components — Branch Breakdown card
 // ============================================================================
 
 /**
- * Branch breakdown — groups runs by branch and shows per-branch pass/fail with an inline bar.
- * Only rendered when there are runs with branch data.
+ * Branch Breakdown card — per-branch pass/fail with the same gradient
+ * success-rate bar the grid cards use for their daily rate.
  */
-function BranchBreakdown({ runs }: { runs: WorkflowRun[] }) {
-  const branches: BranchStat[] = useMemo(() => {
-    const map = new Map<string, BranchStat>();
+function BranchBreakdownCard({ runs }: { runs: WorkflowRun[] }) {
+  const branches = useMemo(() => {
+    const map = new Map<
+      string,
+      { name: string; total: number; passed: number; failed: number }
+    >();
     runs.forEach((r) => {
       const b = r.head_branch || "unknown";
       const entry = map.get(b) ?? { name: b, total: 0, passed: 0, failed: 0 };
@@ -371,54 +483,59 @@ function BranchBreakdown({ runs }: { runs: WorkflowRun[] }) {
     return Array.from(map.values()).sort((a, b) => b.total - a.total);
   }, [runs]);
 
-  if (branches.length === 0) return null;
-
   return (
-    <div className="rounded-lg border border-border bg-card">
-      {/* Header */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
-        <GitBranch className="h-3.5 w-3.5 text-muted-foreground/60" />
-        <span className="text-sm font-normal text-muted-foreground">Branch Breakdown</span>
-      </div>
-
-      {/* Column labels */}
-      <div className="flex items-center gap-4 px-4 py-2 border-b border-white/[0.04]">
-        <span className="text-xs text-muted-foreground/40 flex-1">branch</span>
-        <span className="text-xs text-muted-foreground/40 w-10 text-center">runs</span>
-        <span className="text-xs text-muted-foreground/40 w-10 text-center">pass</span>
-        <span className="text-xs text-muted-foreground/40 w-10 text-center">fail</span>
-        <span className="text-xs text-muted-foreground/40 w-28 text-right">pass rate</span>
-      </div>
-
-      {/* Branch rows */}
-      <div className="px-4 py-1">
-        {branches.map((b) => {
-          const rate = b.total > 0 ? Math.round((b.passed / b.total) * 100) : 0;
-          return (
-            <div
-              key={b.name}
-              className="flex items-center gap-4 py-2.5 border-b border-white/[0.025] last:border-0"
-            >
-              <span className="text-sm text-foreground/80 flex-1 truncate">{b.name}</span>
-              <span className="text-sm text-muted-foreground/60 w-10 text-center tabular-nums">{b.total}</span>
-              <span className="text-sm text-[#00e5a0] w-10 text-center tabular-nums">{b.passed}</span>
-              <span className="text-sm text-red-500 w-10 text-center tabular-nums">{b.failed}</span>
-              <div className="w-28 flex items-center gap-2">
-                <div className="flex-1 h-[2px] rounded-full bg-white/5 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#00e5a0] transition-[width] duration-700 ease-out"
-                    style={{ width: `${rate}%` }}
-                  />
-                </div>
-                <span className="text-sm text-muted-foreground/60 w-10 text-right tabular-nums">
-                  {rate}%
-                </span>
-              </div>
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="text-xl">Branches</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {branches.length === 0 ? (
+          <div className="flex items-center justify-center h-36">
+            <div className="text-center">
+              <div className="text-sm font-medium text-muted-foreground">No Data</div>
+              <div className="text-xs text-muted-foreground">No runs today</div>
             </div>
-          );
-        })}
-      </div>
-    </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {branches.map((b) => {
+              const completed = b.passed + b.failed;
+              const rate = completed > 0 ? Math.round((b.passed / completed) * 100) : 0;
+              const barStyle =
+                rate >= 90
+                  ? { background: "linear-gradient(90deg, #00e5a0, #00ff99)" }
+                  : rate >= 60
+                  ? { background: "linear-gradient(90deg, #f59e0b, #fcd34d)" }
+                  : { background: "linear-gradient(90deg, #ef4444, #f87171)" };
+              return (
+                <div key={b.name} className="space-y-2">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <GitBranch className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground/50" />
+                      <span className="truncate">{b.name}</span>
+                    </span>
+                    <span className="flex items-center gap-2 flex-shrink-0 font-mono text-xs tabular-nums">
+                      <span className="text-[#00e5a0]">{b.passed}✓</span>
+                      {b.failed > 0 && <span className="text-red-500">{b.failed}✗</span>}
+                      <span className="text-muted-foreground">{b.total} runs</span>
+                    </span>
+                  </div>
+                  <div className="h-[3px] overflow-hidden rounded-[2px] bg-[rgba(255,255,255,0.05)]">
+                    <div
+                      className="h-full rounded-[2px] transition-all duration-300"
+                      style={{
+                        width: `${completed > 0 ? rate : 0}%`,
+                        ...(completed > 0 ? barStyle : {}),
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -427,14 +544,14 @@ function BranchBreakdown({ runs }: { runs: WorkflowRun[] }) {
 // ============================================================================
 
 /**
- * WorkflowDetailPage — a focused dashboard for a single GitHub Actions workflow.
+ * WorkflowDetailPage — a focused dashboard for a single GitHub Actions
+ * workflow, built from the same card system as the repository dashboard:
  *
- * Mirrors the repository dashboard's hybrid triage layout:
- *  1. Header — back, name, health pill, live "running" pill, date controls
+ *  1. Header — back, name, live "running" pill, date controls
  *  2. Running Spotlight — only when a run is in progress (live elapsed timers)
- *  3. Ribbon — Latest Run card + stat-chip/24h activity Overview panel
- *  4. Live Feed — full-width run log for the selected date
- *  5. Branch Breakdown — per-branch pass/fail table
+ *  3. Metric cards — Pass/Fail donut, Today (success bar + jobs/runs +
+ *     trend band), Health (streak + runtime/run totals), Runs by hour
+ *  4. Run Log card + Branch Breakdown card
  */
 export default function WorkflowDetailPage() {
   const params = useParams();
@@ -445,14 +562,8 @@ export default function WorkflowDetailPage() {
   const { data: session, isPending } = useSession();
   const { selectedDate, setSelectedDate } = useDateState();
 
-  // ============================================================================
-  // Effects
-  // ============================================================================
-
   useEffect(() => {
-    if (!isPending && !session) {
-      router.push("/login");
-    }
+    if (!isPending && !session) router.push("/login");
   }, [session, isPending, router]);
 
   // ============================================================================
@@ -464,6 +575,14 @@ export default function WorkflowDetailPage() {
 
   const { data: allRuns = [], isLoading: isLoadingRuns } =
     useWorkflowRuns(slug, selectedDate);
+
+  const { data: yesterdayAllRuns = [], isLoading: isLoadingYesterday } =
+    useYesterdayWorkflowRuns(slug, selectedDate);
+
+  const { data: jobCounts, isLoading: isLoadingJobs } = useWorkflowJobCounts(
+    slug,
+    selectedDate
+  );
 
   // ============================================================================
   // Computed Values
@@ -481,6 +600,11 @@ export default function WorkflowDetailPage() {
     [allRuns, workflowId]
   );
 
+  const yesterdayRuns = useMemo(
+    () => yesterdayAllRuns.filter((r) => r.workflow_id === workflowId),
+    [yesterdayAllRuns, workflowId]
+  );
+
   /** Active (in-progress / queued) runs, oldest first */
   const activeRuns = useMemo(
     () =>
@@ -493,8 +617,7 @@ export default function WorkflowDetailPage() {
     [runs]
   );
 
-  const isIngesting = activeRuns.length > 0;
-  const now = useNowTick(isIngesting);
+  const now = useNowTick(activeRuns.length > 0);
 
   /** Running spotlight items — one per active run of this workflow */
   const runningItems: RunningSpotlightItem[] = useMemo(
@@ -511,22 +634,12 @@ export default function WorkflowDetailPage() {
     [activeRuns, runs]
   );
 
-  /** Classify workflow health from today's completed runs */
-  const workflowHealth = useMemo((): WorkflowHealth => {
-    const completed = runs.filter((r) => r.status === "completed");
-    if (completed.length === 0) return "idle";
-    const passed = completed.filter((r) => r.conclusion === "success").length;
-    const failed = completed.filter((r) => r.conclusion === "failure").length;
-    if (passed === completed.length) return "consistent";
-    if (failed === completed.length) return "still_failing";
-    return passed >= failed ? "improved" : "regressed";
-  }, [runs]);
-
-  /** Derived stats for the overview panel */
+  /** Day stats for the metric cards */
   const stats = useMemo(() => {
     const completed = runs.filter((r) => r.status === "completed");
     const passed = runs.filter((r) => r.conclusion === "success").length;
     const failed = runs.filter((r) => r.conclusion === "failure").length;
+    const inProgress = activeRuns.length;
     const successRate =
       completed.length > 0 ? Math.round((passed / completed.length) * 100) : 0;
     const totalMs = completed.reduce((sum, r) => {
@@ -538,18 +651,38 @@ export default function WorkflowDetailPage() {
       }
       return sum;
     }, 0);
+    const totalRuntimeSec = Math.floor(totalMs / 1000);
     const avgRuntimeSec =
       completed.length > 0 ? Math.floor(totalMs / completed.length / 1000) : 0;
-    return { passed, failed, completed: completed.length, successRate, avgRuntimeSec };
-  }, [runs]);
+    return {
+      passed,
+      failed,
+      inProgress,
+      completed: completed.length,
+      successRate,
+      totalRuntimeSec,
+      avgRuntimeSec,
+    };
+  }, [runs, activeRuns]);
+
+  /** Trend vs yesterday — drives the header pill and the Health card */
+  const trend = useMemo(
+    () => classifyTrend(runs, yesterdayRuns),
+    [runs, yesterdayRuns]
+  );
+
+  /** Consecutive pass streak across the workflow's full run history */
+  const { data: streakData } = useWorkflowPassStreak(slug, workflowId);
+  const streak = streakData?.streak ?? 0;
+  const streakCapped = streakData?.capped ?? false;
 
   const handleDateChange = useCallback(
     (date: Date | undefined) => {
       if (!date) return;
-      const year  = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day   = String(date.getDate()).padStart(2, "0");
-      setSelectedDate(`${year}-${month}-${day}`);
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      setSelectedDate(`${y}-${m}-${d}`);
     },
     [setSelectedDate]
   );
@@ -560,7 +693,13 @@ export default function WorkflowDetailPage() {
   // Render Logic — Early Returns
   // ============================================================================
 
-  if (isPending || isLoadingWorkflows) {
+  if (
+    isPending ||
+    isLoadingWorkflows ||
+    isLoadingRuns ||
+    isLoadingJobs ||
+    isLoadingYesterday
+  ) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
@@ -579,12 +718,12 @@ export default function WorkflowDetailPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+      <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        <GitHubStatusBanner className="mb-2" />
 
         {/* ── Header ── */}
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
-            {/* Back to repo dashboard */}
             <Button
               variant="ghost"
               size="icon"
@@ -597,19 +736,11 @@ export default function WorkflowDetailPage() {
             </Button>
 
             {/* Workflow identity */}
-            <h1 className="text-xl sm:text-2xl font-bold truncate">
-              {workflow?.name ?? `Workflow #${workflowId}`}
-            </h1>
-
-            {/* Workflow health pill */}
-            {!isLoadingRuns && (
-              <div
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono uppercase tracking-widest flex-shrink-0 ${getWorkflowPillClass(workflowHealth)}`}
-              >
-                <div className={`h-1.5 w-1.5 rounded-full flex-shrink-0 ${getWorkflowDotClass(workflowHealth)}`} />
-                {getWorkflowHealthLabel(workflowHealth)}
-              </div>
-            )}
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold truncate">
+                {workflow?.name ?? `Workflow #${workflowId}`}
+              </h1>
+            </div>
 
             {/* Live running pill — only when a run is in progress */}
             {runningItems.length > 0 && (
@@ -648,31 +779,50 @@ export default function WorkflowDetailPage() {
         </div>
 
         {/* ── Running Spotlight (conditional) ── */}
-        {runningItems.length > 0 && (
-          <RunningSpotlight items={runningItems} now={now} />
-        )}
+        {runningItems.length > 0 && <RunningSpotlight items={runningItems} now={now} />}
 
-        {/* ── Ribbon: Latest Run + Stats/Activity ── */}
-        <div className="flex flex-col lg:flex-row gap-5 items-stretch">
-          <LatestRun runs={runs} now={now} />
-          <OverviewPanel
-            runs={runs}
-            overviewHourData={[]}
+        {/* ── Metric cards — same grid as the repo dashboard ── */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <Card className="w-full">
+            <CardHeader>
+              <CardTitle className="text-xl">Pass/Fail Rate</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex-1 flex items-center justify-center">
+                <PassFailPieChart
+                  passed={stats.passed}
+                  failed={stats.failed}
+                  completed={stats.completed}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <TodayCard
+            trend={trend}
+            jobCount={jobCounts?.jobsByWorkflow[workflowId] ?? 0}
             passedRuns={stats.passed}
             failedRuns={stats.failed}
+            inProgressRuns={stats.inProgress}
             successRate={stats.successRate}
-            completedRuns={stats.completed}
-            totalRuns={runs.length}
-            avgRuntimeSec={stats.avgRuntimeSec}
           />
+
+          <HealthCard
+            streak={streak}
+            streakCapped={streakCapped}
+            avgRuntimeSec={stats.avgRuntimeSec}
+            totalRuntimeSec={stats.totalRuntimeSec}
+            totalRuns={runs.length}
+          />
+
+          <RunsByHourCard runs={runs} />
         </div>
 
-        {/* ── Branch Breakdown ── */}
-        {!isLoadingRuns && <BranchBreakdown runs={runs} />}
-
-        {/* ── Live Feed (full width) ── */}
-        <LiveFeed runs={runs} isIngesting={isIngesting} isLoading={isLoadingRuns} />
-
+        {/* ── Run Log + Branch Breakdown ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          <RunLogCard runs={runs} now={now} />
+          <BranchBreakdownCard runs={runs} />
+        </div>
       </div>
     </div>
   );

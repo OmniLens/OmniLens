@@ -8,14 +8,13 @@ import { useRouter } from "next/navigation";
 import { Github } from "lucide-react";
 
 // Internal component imports
-import { LandingNav } from "@/components/landing";
 import { VersionIndicator } from "@/components/VersionIndicator";
 
 // Hook imports
 import { signIn, useSession } from "@/lib/auth-client";
 
-// Styles - landing aesthetic
-import "../landing.css";
+// Styles - shared landing design system
+import "../spotlight.css";
 
 // ============================================================================
 // Main Component
@@ -23,9 +22,9 @@ import "../landing.css";
 
 /**
  * LoginPage component
- * Authentication page for GitHub OAuth sign-in
- * Matches landing page aesthetic with grid overlay, hero layout, and consistent styling
- * Automatically redirects authenticated users to dashboard
+ * Authentication page for GitHub OAuth sign-in.
+ * Uses the same design system, font, and footer as the landing page.
+ * Automatically redirects authenticated users to dashboard.
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -70,41 +69,37 @@ export default function LoginPage() {
   // ============================================================================
 
   return (
-    <div className="landing-root login-page min-h-screen flex flex-col relative">
-      <LandingNav hideAuthButtons />
+    <div className="poc-root login-page">
+      <nav className="nav">
+        <Link className="nav-logo" href="/">
+          <span className="logo-mark">
+            <Image src="/omnilens.png" alt="OmniLens" width={30} height={30} className="logo-img" />
+          </span>
+          <span>OmniLens</span>
+        </Link>
+      </nav>
 
-      {/* Hero-style login section */}
-      <section className="hero login-hero flex-1">
-        <div className="hero-glow" />
+      <section className="hero wrap">
+        <Link href="/" className="login-logo">
+          <Image
+            src="/omnilens.png"
+            alt="OmniLens"
+            width={192}
+            height={192}
+            quality={100}
+            className="login-logo-img"
+            priority
+          />
+        </Link>
 
-        {/* Logo */}
-        <div className="flex justify-center mb-6">
-          <Link
-            href="/"
-            className="h-32 w-32 cursor-pointer transition-transform duration-200 hover:scale-105 block"
-          >
-            <Image
-              src="/omnilens_optimized.jpeg"
-              alt="OmniLens"
-              width={256}
-              height={256}
-              quality={100}
-              className="w-full h-full object-cover rounded-2xl shadow-lg"
-              priority
-            />
-          </Link>
-        </div>
+        <h1>OmniLens</h1>
 
-        {/* App name */}
-        <h1 className="hero-title text-4xl mb-6">OmniLens</h1>
-
-        {/* GitHub Sign-In - outline style (not green) */}
         <div className="hero-actions">
           <button
             type="button"
             onClick={handleGitHubSignIn}
             disabled={isLoading}
-            className="btn-lg-ghost btn-login-ghost inline-flex items-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+            className="login-submit"
           >
             <Github className="h-5 w-5" strokeWidth={2} />
             {isLoading ? "Signing in..." : "Continue with GitHub"}
@@ -112,31 +107,21 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* Footer - matches landing footer style */}
       <footer>
-        <div className="footer-inner flex-col !items-stretch gap-4 !py-4">
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="footer-brand">
-              <span className="footer-copy">
-                © {new Date().getFullYear()} OmniLens. All rights reserved.
-              </span>
-            </div>
-            <ul className="footer-links">
-              <li>
-                <Link href="/legal">Legal</Link>
-              </li>
-              <li>
-                <Link href="/legal/privacy">Privacy</Link>
-              </li>
-              <li>
-                <Link href="/legal/terms">Terms</Link>
-              </li>
-            </ul>
+        <div className="wrap">
+          <div className="foot-brand">
+            <span className="foot-copy">
+              © {new Date().getFullYear()} OmniLens. All rights reserved.
+            </span>
+            <VersionIndicator />
           </div>
+          <ul className="foot-links">
+            <li><Link href="/legal">Legal</Link></li>
+            <li><Link href="/legal/privacy">Privacy</Link></li>
+            <li><Link href="/legal/terms">Terms</Link></li>
+          </ul>
         </div>
       </footer>
-
-      <VersionIndicator />
     </div>
   );
 }

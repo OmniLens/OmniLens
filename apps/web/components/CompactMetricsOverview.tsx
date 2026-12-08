@@ -1,4 +1,5 @@
 // External library imports
+import type { ReactNode } from "react";
 import { Loader, Play, Workflow } from "lucide-react";
 
 // ============================================================================
@@ -9,11 +10,18 @@ import { Loader, Play, Workflow } from "lucide-react";
  * Props for the CompactMetricsOverview component
  */
 interface CompactMetricsProps {
+  /** The headline count (workflows for repos, jobs for a single workflow) */
   totalWorkflows: number;
   passedRuns: number;
   failedRuns: number;
   inProgressRuns: number;
   successRate: number;
+  /** Label for the primary metric — defaults to "workflows" (repo cards) */
+  primaryLabel?: string;
+  /** Icon for the primary metric — defaults to the Workflow glyph */
+  primaryIcon?: ReactNode;
+  /** When true, render at a larger scale (used where the overview fills a whole card) */
+  large?: boolean;
 }
 
 // ============================================================================
@@ -73,15 +81,20 @@ export default function CompactMetricsOverview({
   failedRuns,
   inProgressRuns,
   successRate,
+  primaryLabel = "workflows",
+  primaryIcon,
+  large = false,
 }: CompactMetricsProps) {
   const totalRuns = passedRuns + failedRuns + inProgressRuns;
   const { barStyle, percentClass, percentStyle } = getRateStyles(successRate);
+  const textClass = large ? "text-base" : "text-sm";
+  const iconClass = large ? "h-5 w-5 flex-shrink-0" : "h-4 w-4 flex-shrink-0";
 
   return (
-    <div className="space-y-3">
+    <div className={large ? "space-y-4" : "space-y-3"}>
       {/* Daily Success Rate - Mockup style row + progress bar */}
       <div className="space-y-2">
-        <div className="drc-rate-row flex items-center justify-between text-sm text-muted-foreground">
+        <div className={`drc-rate-row flex items-center justify-between ${textClass} text-muted-foreground`}>
           <span>Daily Success Rate</span>
           <span
             className={`drc-rate-val ${percentClass}`}
@@ -90,7 +103,7 @@ export default function CompactMetricsOverview({
             {successRate}%
           </span>
         </div>
-        <div className="drc-bar-wrap h-[3px] overflow-hidden rounded-[2px] bg-[rgba(255,255,255,0.05)]">
+        <div className={`drc-bar-wrap ${large ? "h-[5px]" : "h-[3px]"} overflow-hidden rounded-[2px] bg-[rgba(255,255,255,0.05)]`}>
           <div
             className="drc-bar h-full rounded-[2px] transition-all duration-300"
             style={{ width: `${successRate}%`, ...barStyle }}
@@ -99,18 +112,18 @@ export default function CompactMetricsOverview({
       </div>
 
       {/* Footer - X workflows + X runs + optional running badge */}
-      <div className="drc-footer flex items-center gap-2 text-sm text-muted-foreground">
+      <div className={`drc-footer flex items-center ${large ? "gap-3" : "gap-2"} ${textClass} text-muted-foreground`}>
         <span className="drc-meta-item flex items-center gap-1.5">
-          <Workflow className="h-4 w-4 flex-shrink-0" />
-          {totalWorkflows} workflows
+          {primaryIcon ?? <Workflow className={iconClass} />}
+          {totalWorkflows} {primaryLabel}
         </span>
         <span className="drc-meta-item flex items-center gap-1.5">
-          <Play className="h-4 w-4 flex-shrink-0" />
+          <Play className={iconClass} />
           {totalRuns} runs
         </span>
         {inProgressRuns > 0 && (
           <span className="drc-meta-item flex items-center gap-1.5 text-blue-400">
-            <Loader className="h-4 w-4 flex-shrink-0 animate-spin" />
+            <Loader className={`${iconClass} animate-spin`} />
             {inProgressRuns} running
           </span>
         )}

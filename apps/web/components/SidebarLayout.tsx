@@ -63,7 +63,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   // ============================================================================
 
   // Routes that should not show the sidebar
-  const noSidebarRoutes = ['/', '/login', '/changelog'];
+  const noSidebarRoutes = ['/', '/login', '/changelog', '/marketing', '/poc'];
   const shouldShowSidebar = session && !isPending && !noSidebarRoutes.includes(pathname || '');
 
   // Compute desired sidebar state based on current pathname

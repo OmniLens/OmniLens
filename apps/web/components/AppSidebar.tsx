@@ -107,7 +107,7 @@ export function AppSidebar() {
                   <Link href="/dashboard">
                     <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground group-data-[collapsible=icon]:!size-7">
                       <Image
-                        src="/omnilens.jpeg"
+                        src="/omnilens.png"
                         alt="OmniLens"
                         width={24}
                         height={24}

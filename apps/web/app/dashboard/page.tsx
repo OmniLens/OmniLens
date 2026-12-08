@@ -16,7 +16,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Modal, ModalFooter } from "@/components/ui/modal";
 import GitHubStatusBanner from "@/components/GitHubStatusBanner";
-import RepositoryCardSkeleton from "@/components/RepositoryCardSkeleton";
 import RepositoryCard from "@/components/RepositoryCard";
 
 // Utility imports
@@ -88,12 +87,8 @@ type AddRepoData = {
 
 /**
  * Type for display items in the repository grid
- * Can represent either a repository or a skeleton loading state
  */
 type DisplayItem = {
-  isSkeleton?: boolean;
-  displayName?: string;
-} & {
   slug?: string;
   repoPath?: string;
   displayName: string;
@@ -198,7 +193,6 @@ export default function DashboardHomePage() {
     return repoNameA.localeCompare(repoNameB);
   });
 
-  // Use repository data directly (no skeleton needed with modal)
   const displayData: DisplayItem[] = repositoryData;
 
   // ============================================================================
@@ -433,22 +427,16 @@ export default function DashboardHomePage() {
     );
   }
   
-  // Initial loading state - show skeleton cards while fetching repositories
+  // Initial loading state - show spinner while fetching repositories
   if (isLoading && repositories.length === 0) {
     return (
       <div className="min-h-screen bg-background">
-        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
-          {/* Header Section - Repositories heading and Add repository button skeleton */}
-          <div className="flex items-center justify-between mb-8">
-            {/* Repositories heading skeleton - matches text-xl sm:text-2xl font-bold */}
-            <div className="h-7 sm:h-8 w-40 sm:w-48 bg-muted animate-pulse rounded-md"></div>
-            {/* Add Repo button skeleton - matches size="sm" button (h-8) with icon and text */}
-            <div className="h-8 w-28 bg-muted animate-pulse rounded-md"></div>
-          </div>
-
-          {/* Show skeleton cards while loading */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <RepositoryCardSkeleton count={6} />
+        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="flex items-center justify-center min-h-[60vh]">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Loading...</p>
+            </div>
           </div>
         </div>
       </div>

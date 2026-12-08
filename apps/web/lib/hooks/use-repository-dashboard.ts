@@ -273,16 +273,106 @@ export function useWorkflowOverview(slug: string, date: string) {
   });
 }
 
-// Fetch yesterday's data for comparison
-export function useYesterdayWorkflowRuns(slug: string, date: string) {
-  // Temporarily disable to test if this is causing the issue
+// Per-workflow job counts for a date, keyed by workflow id
+export interface WorkflowJobCounts {
+  jobsByWorkflow: Record<number, number>;
+  totalJobs: number;
+}
+
+// Fetch the GitHub Actions job count per workflow for a specific date
+export function useWorkflowJobCounts(slug: string, date: string) {
   return useQuery({
-    queryKey: ['yesterday-disabled', slug, date],
-    queryFn: async (): Promise<WorkflowRun[]> => {
-      return []; // Return empty array
+    queryKey: ['workflow-job-counts', slug, date],
+    queryFn: async (): Promise<WorkflowJobCounts> => {
+      const response = await fetch(`/api/workflow/${slug}/jobs?date=${date}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch job counts for ${slug} on ${date}`);
+      }
+
+      const data = await response.json();
+      return {
+        jobsByWorkflow: data.jobsByWorkflow || {},
+        totalJobs: data.totalJobs || 0,
+      };
     },
-    enabled: false, // Disable completely
-    staleTime: Infinity,
-    gcTime: 0,
+    enabled: !!slug && !!date,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes
+    refetchOnWindowFocus: false,
+  });
+}
+
+// A workflow's consecutive-pass streak across its run history
+export interface WorkflowPassStreak {
+  streak: number;
+  capped: boolean;
+}
+
+// Fetch the consecutive-pass streak for a single workflow — counted across the
+// workflow's full run history (capped server-side), not just the selected date.
+export function useWorkflowPassStreak(slug: string, workflowId: number) {
+  return useQuery({
+    queryKey: ['workflow-pass-streak', slug, workflowId],
+    queryFn: async (): Promise<WorkflowPassStreak> => {
+      const response = await fetch(
+        `/api/workflow/${slug}/streak?workflowId=${workflowId}`,
+        {
+          cache: 'no-store',
+          credentials: 'include',
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch pass streak for ${slug}`);
+      }
+
+      const data = await response.json();
+      return { streak: data.streak ?? 0, capped: data.capped ?? false };
+    },
+    enabled: !!slug && Number.isFinite(workflowId) && workflowId > 0,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Return the calendar day before a YYYY-MM-DD string, as YYYY-MM-DD. */
+function previousDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const prev = new Date(y, m - 1, d);
+  prev.setDate(prev.getDate() - 1);
+  const yy = prev.getFullYear();
+  const mm = String(prev.getMonth() + 1).padStart(2, '0');
+  const dd = String(prev.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+// Fetch the previous day's runs — used to detect improved/regressed trends.
+export function useYesterdayWorkflowRuns(slug: string, date: string) {
+  const yesterday = date ? previousDay(date) : '';
+
+  return useQuery({
+    queryKey: ['yesterday-workflow-runs', slug, yesterday],
+    queryFn: async (): Promise<WorkflowRun[]> => {
+      const response = await fetch(`/api/workflow/${slug}?date=${yesterday}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch yesterday's runs for ${slug}`);
+      }
+
+      const data = await response.json();
+      return data.workflowRuns || [];
+    },
+    enabled: !!slug && !!date,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes
+    refetchOnWindowFocus: false,
   });
 }
