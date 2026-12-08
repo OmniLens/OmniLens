@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-12-09
+
+### Added
+- `GET /api/workflow/{slug}/jobs` returns the number of GitHub Actions jobs per workflow for a date, summed across every run of that workflow.
+- `GET /api/workflow/{slug}/streak` returns how many consecutive runs of a workflow have passed, and whether the count hit the history limit.
+- The OpenAPI specification is now generated from annotations on each API route, with request and response shapes defined once as zod schemas. A contract test fails CI when the spec and the routes drift apart.
+- `/marketing` page with plan showcase images, and a `/poc` prototype page.
+- Handler tests for the jobs endpoint, covering validation, per-workflow totals, GitHub failures, and the limit of 8 concurrent GitHub requests.
+
+### Changed
+- Redesigned the repository dashboard and per-workflow pages around new workflow metric cards, using the jobs and streak endpoints.
+- Replaced the landing page with a new single-page design, and restyled the login page to match.
+- The project is now a single Next.js app at the repository root instead of a Turborepo monorepo with one app. All commands run from the root.
+- Workflow `createdAt` and `updatedAt` values are now returned as ISO 8601 strings.
+- The `omnilens.xyz` domain without `www` is now an allowed sign-in origin.
+- The health smoke test now checks only that `/api/health` returns 200 and reports healthy.
+- The auth smoke test now checks that all 15 protected API endpoints return 401 without a session or admin token, up from 2.
+
+### Removed
+- Playwright end-to-end tests, their CI workflow, and the `@playwright/test` dependency. End-to-end testing will be re-implemented later.
+- The GitHub status smoke test and its CI workflow, which duplicated the route handler tests and depended on GitHub's live status API.
+- The duplicate `test-auth.js` smoke script.
+- Turborepo, the unused `specproof` dependency, and the stale second lockfile.
+- The unused `clearAllRepos` database helper, the placeholder `/dashboard/[slug]/workflows` page, and unused skeleton and mouse-tracking components.
+
+### Fixed
+- The sidebar and header logos pointed at a deleted `omnilens.jpeg` file and would not have loaded.
+
 ## [3.1.4] — 2026-06-07
 
 ### Added
