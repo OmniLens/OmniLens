@@ -4,7 +4,7 @@ This directory contains CI/CD workflows for OmniLens.
 
 ## Test Workflows
 
-### 🧪 Unit Tests (`test-unit.yml`)
+### 🤏 Unit Tests (`test-unit.yml`)
 
 **Purpose:** Run unit tests for components, utilities, and hooks.
 
@@ -43,33 +43,6 @@ This directory contains CI/CD workflows for OmniLens.
 **Artifacts:**
 - `api-coverage/` - Coverage reports (HTML, JSON, LCOV)
 
-### 🎭 E2E Tests (`test-e2e.yml`)
-
-**Purpose:** End-to-end tests using Playwright.
-
-**Characteristics:**
-- ⏱️ Slower execution (requires running server)
-- ✅ Tests full user flows
-- ✅ Requires PostgreSQL database
-- ✅ Requires running Next.js dev server
-
-**Triggers:**
-- Push to `main` branch
-- Pull requests to `main` branch
-- Manual dispatch
-
-**Services:**
-- PostgreSQL 15 (for database)
-
-**Steps:**
-1. Install Playwright browsers
-2. Setup database schema
-3. Start Next.js dev server
-4. Run Playwright tests
-
-**Artifacts:**
-- `playwright-report/` - Playwright HTML test report
-
 ## Other Workflows
 
 ### 🏗️ Build (`build.yml`)
@@ -77,12 +50,12 @@ This directory contains CI/CD workflows for OmniLens.
 - Runs linting checks
 
 ### 🫀 Health Test (`health.yml`)
-- Runs health/infrastructure tests
-- Validates server health and connectivity
+- Runs the health smoke script against a live dev server
+- Verifies `/api/health` returns 200 and reports healthy
 
-### 📡 GitHub Status Test (`github-status.yml`)
-- Tests GitHub status API integration
-- Validates external API connectivity
+### 🔐 Auth Test (`auth.yml`)
+- Runs the auth smoke script against a live dev server
+- Verifies every protected API route returns 401 without a session or admin token
 
 ## Workflow Execution
 
