@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The project is now a single Next.js app at the repository root instead of a Turborepo monorepo with one app. All commands run from the root.
 - Workflow `createdAt` and `updatedAt` values are now returned as ISO 8601 strings.
 - The `omnilens.xyz` domain without `www` is now an allowed sign-in origin.
+- Private repository support is disabled: GitHub sign-in no longer requests the `repo` scope, so only public repositories can be added. The "Private" badge and stored visibility remain for when it is re-enabled.
 - The health smoke test now checks only that `/api/health` returns 200 and reports healthy.
 - The auth smoke test now checks that all 15 protected API endpoints return 401 without a session or admin token, up from 2.
 
