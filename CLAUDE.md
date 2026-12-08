@@ -72,8 +72,6 @@ DB_NAME=
 DB_PASSWORD=
 DB_PORT=5432
 ADMIN_API_TOKEN=           # SHA-256 hash of your admin API token (for /api/admin/* routes)
-MARBLE_API_URL=            # Marble CMS base URL (for /blog)
-MARBLE_WORKSPACE_KEY=      # Marble CMS workspace key (for /blog)
 ```
 
 For E2E tests, also create `e2e/.env`:
@@ -125,6 +123,8 @@ PLAYWRIGHT_BASE_URL=http://localhost:3000   # optional
 | `admin/` | Admin-only endpoints (user management) |
 | `openapi` | OpenAPI spec (served via swagger-ui at `/api-docs`) |
 
+**OpenAPI spec is generated, not hand-written.** Each route handler carries an `@openapi` JSDoc block; `apps/web/scripts/generate-openapi.ts` compiles them into `apps/web/openapi.yml` (checked in, regenerated automatically before `dev`/`build`, or manually via `bun run generate:openapi` from `apps/web`). That YAML file is the spec: `/api/openapi` reads and serves it, and `next.config.js` traces it into the build output for that route. Request/response body shapes are NOT written inline in the JSDoc: they live as zod schemas in `apps/web/lib/api-schemas.ts` (named exactly like their OpenAPI component), are converted to `components.schemas` by the generator, and are `$ref`'d from the annotations. The handler must `.parse()` its payload with the same schema it `$ref`s. When adding or changing a route: update its `@openapi` block and its schema in `lib/api-schemas.ts`, regenerate, and commit both. The contract test `app/api/openapi/spec-contract.test.ts` fails CI on any drift: undocumented routes, missing 401/403 on auth-wrapped handlers, inline body schemas, `$ref`s the handler doesn't parse with, orphaned components, or an `openapi.yml` that is out of date with the annotations (byte-for-byte).
+
 ### Frontend
 
 - **Next.js App Router** with all pages under `apps/web/app/`.
@@ -163,10 +163,6 @@ This file is the core shared component library for run visualization, used by bo
 - `OverviewPanel` — summary stats panel
 - `useNowTick` — hook that ticks every second when runs are active
 - Pure helpers: `getRunLabel`, `getLabelColor`, `shortenTrigger`, `elapsedSeconds`
-
-### Blog
-
-The `/blog` route is powered by **Marble CMS**. All CMS queries are in `apps/web/lib/query.ts` — not TanStack Query hooks; these are plain async functions called during server-side rendering.
 
 ### Utilities (`apps/web/lib/utils.ts`)
 

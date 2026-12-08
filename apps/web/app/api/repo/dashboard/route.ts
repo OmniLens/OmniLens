@@ -6,6 +6,7 @@ import { getWorkflows, loadUserAddedRepos, type Repository } from '@/lib/db-stor
 import { withAuth } from '@/lib/auth-middleware';
 import { makeGitHubRequest } from '@/lib/github-auth';
 import { getWorkflowRunsForDate, type WorkflowRun } from '@/lib/github';
+import { DashboardResponse } from '@/lib/api-schemas';
 
 // ============================================================================
 // Type Definitions
@@ -63,20 +64,7 @@ export const dynamic = 'force-dynamic';
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 repositories:
- *                   type: array
- *                   items:
- *                     type: object
- *                     description: Repository with workflow metrics
- *                 totalCount:
- *                   type: number
- *                   description: Total number of repositories
- *                 loadedAt:
- *                   type: string
- *                   format: date-time
- *                   description: Timestamp when data was loaded
+ *               $ref: '#/components/schemas/DashboardResponse'
  *       401:
  *         description: Unauthorized - Authentication required
  *       500:
@@ -92,10 +80,12 @@ export const GET = withAuth(async (request: NextRequest, _context, authData) => 
 
     // Early return if user has no repositories
     if (userRepos.length === 0) {
-      return NextResponse.json({
+      const emptyResponse = {
         repositories: [],
         totalCount: 0
-      });
+      };
+      DashboardResponse.parse(emptyResponse);
+      return NextResponse.json(emptyResponse);
     }
 
     // Process all repositories in parallel for better performance
@@ -213,11 +203,13 @@ export const GET = withAuth(async (request: NextRequest, _context, authData) => 
     const repositories = await Promise.all(repoPromises);
 
     // Return successful response with all repository data
-    return NextResponse.json({
+    const responseData = {
       repositories,
       totalCount: repositories.length,
       loadedAt: new Date().toISOString()
-    }, {
+    };
+    DashboardResponse.parse(responseData);
+    return NextResponse.json(responseData, {
       headers: {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',

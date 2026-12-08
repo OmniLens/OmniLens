@@ -5,7 +5,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import pool from "@/lib/db";
 import {
   addUserRepo,
-  clearAllRepos,
   clearUserRepos,
   deleteWorkflows,
   getAllUserIds,
@@ -57,18 +56,44 @@ async function deleteUser(id: string): Promise<void> {
   await pool.query('DELETE FROM "user" WHERE id = $1', [id]);
 }
 
+// This suite may run against a developer's live dev database (it uses the
+// app's own DB_* env), so every write it performs MUST be scoped to the
+// synthetic users seeded below. Never add tests that issue unscoped
+// DELETE/UPDATE/TRUNCATE statements. countForeignRows + the afterAll
+// assertion exist to catch violations: they fail the suite if any rows not
+// owned by the synthetic users were added, changed, or removed.
+async function countForeignRows(testUserIds: string[]): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const table of ['"user"', "repositories", "workflows"]) {
+    const column = table === '"user"' ? "id" : "user_id";
+    const { rows } = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM ${table} WHERE ${column} != ALL($1)`,
+      [testUserIds],
+    );
+    counts[table] = rows[0].n;
+  }
+  return counts;
+}
+
 describe.skipIf(!hasDb)("db-storage integration", () => {
   let userId: string;
   let otherUserId: string;
+  let foreignRowsBefore: Record<string, number>;
 
   beforeAll(async () => {
     userId = await seedUser();
     otherUserId = await seedUser();
+    foreignRowsBefore = await countForeignRows([userId, otherUserId]);
   });
 
   afterAll(async () => {
     await deleteUser(userId);
     await deleteUser(otherUserId);
+
+    // Tripwire: no test may touch rows it didn't seed (see comment above).
+    const foreignRowsAfter = await countForeignRows([userId, otherUserId]);
+    expect(foreignRowsAfter).toEqual(foreignRowsBefore);
+
     await pool.end();
   });
 
@@ -206,6 +231,15 @@ describe.skipIf(!hasDb)("db-storage integration", () => {
       const workflows = await getWorkflows(repoSlug, userId);
       expect(workflows.map((w) => w.name)).toEqual(["CI", "Deploy"]);
       expect(workflows.find((w) => w.id === 1)?.path).toBe(".github/workflows/ci.yml");
+
+      // Timestamps must come back as ISO strings, not pg Date objects: the
+      // workflow route feeds these straight into WorkflowListResponse.parse,
+      // which rejects Dates and turns the cached-workflows path into a 400.
+      for (const workflow of workflows) {
+        expect(typeof workflow.createdAt).toBe("string");
+        expect(typeof workflow.updatedAt).toBe("string");
+        expect(new Date(workflow.updatedAt).getTime()).not.toBeNaN();
+      }
     });
 
     it("upserts on re-save and prunes workflows absent from the new set", async () => {
@@ -241,18 +275,6 @@ describe.skipIf(!hasDb)("db-storage integration", () => {
 
       await deleteWorkflows(repoSlug, userId);
       expect(await getWorkflows(repoSlug, userId)).toEqual([]);
-    });
-  });
-
-  describe("clearAllRepos", () => {
-    it("removes every repository regardless of owner", async () => {
-      await addUserRepo(makeRepo({ slug: "a" }), userId);
-      await addUserRepo(makeRepo({ slug: "b" }), otherUserId);
-
-      await clearAllRepos();
-
-      expect(await loadUserAddedRepos(userId)).toHaveLength(0);
-      expect(await loadUserAddedRepos(otherUserId)).toHaveLength(0);
     });
   });
 

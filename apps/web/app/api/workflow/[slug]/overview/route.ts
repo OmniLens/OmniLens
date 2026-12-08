@@ -13,6 +13,7 @@ import {
 } from '@/lib/github';
 import { withAuth } from '@/lib/auth-middleware';
 import { makeGitHubRequest } from '@/lib/github-auth';
+import { WorkflowOverviewResponse } from '@/lib/api-schemas';
 
 // ============================================================================
 // Type Definitions
@@ -91,22 +92,7 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 repository:
- *                   type: object
- *                   description: Repository information
- *                 overview:
- *                   type: object
- *                   description: Aggregated metrics and statistics
- *                 date:
- *                   type: string
- *                   format: date
- *                   description: Date for which metrics were calculated
- *                 generatedAt:
- *                   type: string
- *                   format: date-time
- *                   description: Timestamp when overview was generated
+ *               $ref: '#/components/schemas/WorkflowOverviewResponse'
  *       400:
  *         description: Bad request - Invalid slug or date format
  *       401:
@@ -165,7 +151,7 @@ export const GET = withAuth(async (
     
     // Return empty overview if workflows can't be fetched
     if (!githubResponse.ok) {
-      return NextResponse.json({
+      const emptyResponse = {
         repository: {
           slug: validatedSlug,
           displayName: repo.displayName,
@@ -184,7 +170,9 @@ export const GET = withAuth(async (
           passRate: 0
         },
         message: 'No active workflows found. Please fetch workflows first.'
-      });
+      };
+      WorkflowOverviewResponse.parse(emptyResponse);
+      return NextResponse.json(emptyResponse);
     }
     
     // Parse workflows response and filter to active workflows only
@@ -263,7 +251,8 @@ export const GET = withAuth(async (
       date,
       generatedAt: new Date().toISOString()
     };
-    
+    WorkflowOverviewResponse.parse(response);
+
     return NextResponse.json(response);
     
   } catch (error: unknown) {

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 // Internal utility imports
 import { getAllUserIds } from '@/lib/db-storage';
+import { AdminUserIdsResponse } from '@/lib/api-schemas';
 import { withAdminAuth } from '@/lib/admin-auth';
 
 // ============================================================================
@@ -39,19 +40,7 @@ export const dynamic = 'force-dynamic';
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 userIds:
- *                   type: array
- *                   items:
- *                     type: string
- *                   description: Array of user IDs
- *                 count:
- *                   type: number
- *                   description: Total number of users
- *                 message:
- *                   type: string
- *                   description: Human-readable message
+ *               $ref: '#/components/schemas/AdminUserIdsResponse'
  *       401:
  *         description: Unauthorized - Admin token required
  *       403:
@@ -64,11 +53,13 @@ export const GET = withAdminAuth(async (_request: NextRequest) => {
     // Fetch all user IDs from database
     const userIds = await getAllUserIds();
     
-    return NextResponse.json({
+    const responseData = {
       userIds,
       count: userIds.length,
       message: `Found ${userIds.length} users`
-    });
+    };
+    AdminUserIdsResponse.parse(responseData);
+    return NextResponse.json(responseData);
 
   } catch (error: unknown) {
     // Handle unexpected errors

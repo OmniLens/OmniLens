@@ -129,15 +129,6 @@ export async function clearUserRepos(userId: string): Promise<void> {
   }
 }
 
-// Clear all repositories (useful for testing) - ADMIN ONLY
-export async function clearAllRepos(): Promise<void> {
-  try {
-    await pool.query('DELETE FROM repositories');
-  } catch (error) {
-    console.error('Error clearing repositories:', error);
-  }
-}
-
 // Workflow persistence functions
 export async function saveWorkflows(repoSlug: string, workflows: Array<{
   id: number;
@@ -189,13 +180,15 @@ export async function getWorkflows(repoSlug: string, userId: string) {
       [repoSlug, userId]
     );
     
+    // pg returns TIMESTAMP WITH TIME ZONE columns as Date objects; serialize
+    // to ISO strings so consumers (and the API response schemas) get strings
     return result.rows.map((row: WorkflowRow) => ({
       id: row.workflow_id,
       name: row.workflow_name,
       path: row.workflow_path,
       state: row.workflow_state,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at
+      createdAt: row.created_at ? new Date(row.created_at).toISOString() : row.created_at,
+      updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : row.updated_at
     }));
   } catch (error) {
     console.error('Error getting workflows:', error);

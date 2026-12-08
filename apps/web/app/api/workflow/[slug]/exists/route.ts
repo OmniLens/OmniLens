@@ -5,6 +5,7 @@ import { z } from 'zod';
 // Internal utility imports
 import { getWorkflows } from '@/lib/db-storage';
 import { withAuth } from '@/lib/auth-middleware';
+import { WorkflowExistsResponse } from '@/lib/api-schemas';
 
 // ============================================================================
 // Validation Schemas
@@ -47,17 +48,7 @@ const slugSchema = z.string().min(1, 'Repository slug is required');
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 hasWorkflows:
- *                   type: boolean
- *                   description: Whether workflows exist in database
- *                 workflowCount:
- *                   type: number
- *                   description: Number of workflows found
- *                 message:
- *                   type: string
- *                   description: Human-readable message
+ *               $ref: '#/components/schemas/WorkflowExistsResponse'
  *       400:
  *         description: Bad request - Invalid slug format
  *       401:
@@ -80,13 +71,15 @@ export const GET = withAuth(async (
     const hasWorkflows = savedWorkflows.length > 0;
     const workflowCount = savedWorkflows.length;
     
-    return NextResponse.json({
+    const responseData = {
       hasWorkflows,
       workflowCount,
-      message: hasWorkflows 
+      message: hasWorkflows
         ? `Found ${workflowCount} saved workflows for ${validatedSlug}`
         : `No saved workflows found for ${validatedSlug}`
-    });
+    };
+    WorkflowExistsResponse.parse(responseData);
+    return NextResponse.json(responseData);
 
   } catch (error: unknown) {
     // Handle Zod validation errors

@@ -5,6 +5,7 @@ import { z } from 'zod';
 // Internal utility imports
 import { withAuth } from '@/lib/auth-middleware';
 import { makeGitHubRequest } from '@/lib/github-auth';
+import { ValidateRepoRequest, ValidateRepoResponse } from '@/lib/api-schemas';
 
 // ============================================================================
 // Constants
@@ -36,17 +37,6 @@ interface GitHubWorkflowsResponse {
   total_count: number;
   workflows: GitHubWorkflow[];
 }
-
-// ============================================================================
-// Validation Schemas
-// ============================================================================
-
-/**
- * Zod schema for repository validation request body
- */
-const validateRepoSchema = z.object({
-  repoUrl: z.string().min(1, 'Repository URL is required')
-});
 
 // ============================================================================
 // Helper Functions
@@ -111,46 +101,14 @@ function normalizeRepoInput(input: string): string | null {
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required:
- *               - repoUrl
- *             properties:
- *               repoUrl:
- *                 type: string
- *                 description: Repository URL (full GitHub URL or owner/repo format)
- *                 example: "https://github.com/owner/repo"
+ *             $ref: '#/components/schemas/ValidateRepoRequest'
  *     responses:
  *       200:
  *         description: Validation successful
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 valid:
- *                   type: boolean
- *                 repoPath:
- *                   type: string
- *                   description: Normalized repository path (owner/repo)
- *                 htmlUrl:
- *                   type: string
- *                   format: uri
- *                 defaultBranch:
- *                   type: string
- *                 displayName:
- *                   type: string
- *                 owner:
- *                   type: string
- *                 avatarUrl:
- *                   type: string
- *                   format: uri
- *                 visibility:
- *                   type: string
- *                   enum: [public, private]
- *                 workflowsAccessible:
- *                   type: boolean
- *                 workflowCount:
- *                   type: number
+ *               $ref: '#/components/schemas/ValidateRepoResponse'
  *       400:
  *         description: Bad request - Invalid repository URL format
  *       401:
@@ -166,7 +124,7 @@ export const POST = withAuth(async (request: NextRequest, _context, authData) =>
   try {
     // Parse and validate request body
     const body = await request.json();
-    const { repoUrl } = validateRepoSchema.parse(body);
+    const { repoUrl } = ValidateRepoRequest.parse(body);
 
     // Normalize repository input to owner/repo format
     const repoPath = normalizeRepoInput(repoUrl);
@@ -248,7 +206,7 @@ export const POST = withAuth(async (request: NextRequest, _context, authData) =>
     const usableWorkflowCount = activeWorkflows.length;
 
     // Return validation success with repository details
-    return NextResponse.json({
+    const responseData = {
       valid: true,
       repoPath: fullName,
       htmlUrl,
@@ -259,7 +217,9 @@ export const POST = withAuth(async (request: NextRequest, _context, authData) =>
       visibility: json.private ? 'private' : 'public',
       workflowsAccessible: true,
       workflowCount: usableWorkflowCount
-    });
+    };
+    ValidateRepoResponse.parse(responseData);
+    return NextResponse.json(responseData);
   } catch (error: unknown) {
     // Handle GitHub token errors
     if (error instanceof Error && error.message.includes('GitHub access token not found')) {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 // Internal utility imports
 import { getAllUsers, getAllUsersWithStats } from '@/lib/db-storage';
+import { AdminUserResponse, AdminUsersResponse, AdminUsersWithStatsResponse } from '@/lib/api-schemas';
 import { withAdminAuth } from '@/lib/admin-auth';
 
 // ============================================================================
@@ -18,30 +19,6 @@ export const dynamic = 'force-dynamic';
 // ============================================================================
 // Validation Schemas
 // ============================================================================
-
-/**
- * Zod schema for user response validation
- */
-const userSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  email: z.string().nullable(),
-  emailVerified: z.boolean(),
-  image: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  githubId: z.string().nullable(),
-  avatarUrl: z.string().nullable()
-});
-
-/**
- * Zod schema for user with statistics response validation
- */
-const userWithStatsSchema = userSchema.extend({
-  repositoryCount: z.number(),
-  workflowCount: z.number(),
-  lastActivity: z.string().nullable()
-});
 
 // ============================================================================
 // API Route Handlers
@@ -82,20 +59,13 @@ const userWithStatsSchema = userSchema.extend({
  *           application/json:
  *             schema:
  *               oneOf:
- *                 - type: object
- *                   properties:
- *                     user:
- *                       type: object
- *                       description: Single user object
- *                 - type: object
- *                   properties:
- *                     users:
- *                       type: array
- *                       items:
- *                         type: object
- *                         description: User object (with or without stats)
+ *                 - $ref: '#/components/schemas/AdminUserResponse'
+ *                 - $ref: '#/components/schemas/AdminUsersResponse'
+ *                 - $ref: '#/components/schemas/AdminUsersWithStatsResponse'
  *       401:
  *         description: Unauthorized - Admin token required
+ *       403:
+ *         description: Forbidden - Invalid or invalidated admin token
  *       404:
  *         description: User not found (when userId is provided)
  *       500:
@@ -122,7 +92,7 @@ export const GET = withAdminAuth(async (request: NextRequest) => {
       
       // Validate response structure with Zod
       const responseData = { user };
-      userSchema.parse(user);
+      AdminUserResponse.parse(responseData);
       
       return NextResponse.json(responseData);
     }
@@ -134,7 +104,7 @@ export const GET = withAdminAuth(async (request: NextRequest) => {
       
       // Validate response structure with Zod
       const responseData = { users: usersWithStats };
-      z.array(userWithStatsSchema).parse(usersWithStats);
+      AdminUsersWithStatsResponse.parse(responseData);
       
       return NextResponse.json(responseData);
     } else {
@@ -143,7 +113,7 @@ export const GET = withAdminAuth(async (request: NextRequest) => {
       
       // Validate response structure with Zod
       const responseData = { users };
-      z.array(userSchema).parse(users);
+      AdminUsersResponse.parse(responseData);
       
       return NextResponse.json(responseData);
     }

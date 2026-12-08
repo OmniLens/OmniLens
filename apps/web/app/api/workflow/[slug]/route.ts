@@ -14,6 +14,13 @@ import {
 } from '@/lib/github';
 import { withAuth } from '@/lib/auth-middleware';
 import { makeGitHubRequest } from '@/lib/github-auth';
+import {
+  WorkflowListResponse,
+  WorkflowRunsResponse,
+  SaveWorkflowsRequest,
+  SaveWorkflowsResponse,
+  DeleteWorkflowsResponse
+} from '@/lib/api-schemas';
 
 // ============================================================================
 // Type Definitions
@@ -69,6 +76,11 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY
  * /api/workflow/{slug}:
  *   get:
  *     summary: Get workflows or workflow runs for a repository
+ *     description: 'Without date parameter: returns list of active workflows (with 5-minute cache). With date parameter: returns workflow runs for that date with overview metrics'
+ *     tags:
+ *       - Workflows
+ *     security:
+ *       - cookieAuth: []
  *     parameters:
  *       - name: slug
  *         in: path
@@ -86,8 +98,16 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY
  *     responses:
  *       200:
  *         description: Success
+ *         content:
+ *           application/json:
+ *             schema:
+ *               oneOf:
+ *                 - $ref: '#/components/schemas/WorkflowListResponse'
+ *                 - $ref: '#/components/schemas/WorkflowRunsResponse'
  *       400:
  *         description: Invalid request parameters
+ *       401:
+ *         description: Unauthorized - Authentication required
  *       404:
  *         description: Repository not found
  *       500:
@@ -168,7 +188,8 @@ export const GET = withAuth(async (
         workflows: workflows,
         totalCount: workflows.length
       };
-      
+      WorkflowListResponse.parse(response);
+
       return NextResponse.json(response, {
         headers: {
           'Cache-Control': 'public, max-age=300', // Cache for 5 minutes
@@ -277,7 +298,8 @@ export const GET = withAuth(async (
       workflows: workflows,
       totalCount: workflows.length
     };
-    
+    WorkflowListResponse.parse(response);
+
     return NextResponse.json(response, {
       headers: {
         'Cache-Control': 'public, max-age=300', // Cache for 5 minutes
@@ -441,7 +463,8 @@ async function handleWorkflowRunsRequest(
       workflowRuns,
       overviewData
     };
-    
+    WorkflowRunsResponse.parse(response);
+
     return NextResponse.json(response);
     
   } catch (error: unknown) {
@@ -480,48 +503,14 @@ async function handleWorkflowRunsRequest(
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required:
- *               - workflows
- *             properties:
- *               workflows:
- *                 type: array
- *                 items:
- *                   type: object
- *                   required:
- *                     - id
- *                     - name
- *                     - path
- *                     - state
- *                   properties:
- *                     id:
- *                       type: number
- *                       description: GitHub workflow ID
- *                     name:
- *                       type: string
- *                       description: Workflow name
- *                     path:
- *                       type: string
- *                       description: Workflow file path
- *                     state:
- *                       type: string
- *                       description: Workflow state (active/deleted)
+ *             $ref: '#/components/schemas/SaveWorkflowsRequest'
  *     responses:
  *       200:
  *         description: Workflows saved successfully
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 message:
- *                   type: string
- *                 workflows:
- *                   type: array
- *                   items:
- *                     type: object
+ *               $ref: '#/components/schemas/SaveWorkflowsResponse'
  *       400:
  *         description: Bad request - Invalid workflow data
  *       401:
@@ -552,23 +541,18 @@ export const PUT = withAuth(async (
     }
     
     // Validate workflow structure with Zod
-    const workflowSchema = z.object({
-      id: z.number(),
-      name: z.string(),
-      path: z.string(),
-      state: z.string()
-    });
-    
-    const validatedWorkflows = workflows.map(workflow => workflowSchema.parse(workflow));
-    
+    const { workflows: validatedWorkflows } = SaveWorkflowsRequest.parse({ workflows });
+
     // Save workflows to database
     await saveWorkflows(validatedSlug, validatedWorkflows, authData.user.id);
-    
-    return NextResponse.json({
+
+    const responseData = {
       success: true,
       message: `Successfully saved ${validatedWorkflows.length} workflows for ${validatedSlug}`,
       workflows: validatedWorkflows
-    });
+    };
+    SaveWorkflowsResponse.parse(responseData);
+    return NextResponse.json(responseData);
     
   } catch (error: unknown) {
     // Handle Zod validation errors
@@ -615,12 +599,7 @@ export const PUT = withAuth(async (
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 message:
- *                   type: string
+ *               $ref: '#/components/schemas/DeleteWorkflowsResponse'
  *       400:
  *         description: Bad request - Invalid slug format
  *       401:
@@ -650,11 +629,13 @@ export const DELETE = withAuth(async (
     
     // Delete workflows from database
     await deleteWorkflows(validatedSlug, authData.user.id);
-    
-    return NextResponse.json({
+
+    const responseData = {
       success: true,
       message: `Successfully deleted workflows for ${validatedSlug}`
-    });
+    };
+    DeleteWorkflowsResponse.parse(responseData);
+    return NextResponse.json(responseData);
     
   } catch (error: unknown) {
     // Handle Zod validation errors

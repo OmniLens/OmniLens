@@ -16,6 +16,7 @@ import {
   getLatestWorkflowRuns,
   getTodayOverviewData,
   getTodayWorkflowRuns,
+  getWorkflowPassStreak,
   getWorkflowRunsForDate,
   getWorkflowRunsForDateGrouped,
   getYesterdayOverviewData,
@@ -532,6 +533,107 @@ describe("getWorkflowRunsForDateGrouped", () => {
   it("returns [] for a 404", async () => {
     fetchMock.mockResolvedValue(ghResponse([], 404));
     expect(await getWorkflowRunsForDateGrouped(TARGET_DATE, "repo", "u1")).toEqual([]);
+  });
+});
+
+describe("getWorkflowPassStreak", () => {
+  it("requests the workflow's completed-run history with auth headers", async () => {
+    fetchMock.mockResolvedValue(ghResponse([]));
+
+    await getWorkflowPassStreak("repo", "u1", 42);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain(
+      "repos/owner/repo/actions/workflows/42/runs?status=completed&per_page=100&page=1",
+    );
+    expect((init as RequestInit).headers).toMatchObject({
+      Authorization: "Bearer test-token",
+    });
+  });
+
+  it("counts consecutive successes from the newest run until the first failure", async () => {
+    fetchMock.mockResolvedValue(
+      ghResponse([
+        makeRun({ conclusion: "success" }),
+        makeRun({ conclusion: "success" }),
+        makeRun({ conclusion: "success" }),
+        makeRun({ conclusion: "failure" }),
+        makeRun({ conclusion: "success" }), // beyond the failure — must not count
+      ]),
+    );
+
+    expect(await getWorkflowPassStreak("repo", "u1", 42)).toEqual({
+      streak: 3,
+      capped: false,
+    });
+  });
+
+  it("treats skipped and cancelled runs as neutral (neither extend nor break)", async () => {
+    fetchMock.mockResolvedValue(
+      ghResponse([
+        makeRun({ conclusion: "skipped" }),
+        makeRun({ conclusion: "success" }),
+        makeRun({ conclusion: "cancelled" }),
+        makeRun({ conclusion: "success" }),
+        makeRun({ conclusion: "failure" }),
+      ]),
+    );
+
+    expect(await getWorkflowPassStreak("repo", "u1", 42)).toEqual({
+      streak: 2,
+      capped: false,
+    });
+  });
+
+  it("returns a zero streak when the newest run failed", async () => {
+    fetchMock.mockResolvedValue(
+      ghResponse([makeRun({ conclusion: "failure" }), makeRun({ conclusion: "success" })]),
+    );
+
+    expect(await getWorkflowPassStreak("repo", "u1", 42)).toEqual({
+      streak: 0,
+      capped: false,
+    });
+  });
+
+  it("walks additional pages while the streak is unbroken and history remains", async () => {
+    fetchMock
+      .mockResolvedValueOnce(ghResponse(manyRuns(100, ON_DATE))) // all success
+      .mockResolvedValueOnce(
+        ghResponse([makeRun({ conclusion: "success" }), makeRun({ conclusion: "failure" })]),
+      );
+
+    expect(await getWorkflowPassStreak("repo", "u1", 42)).toEqual({
+      streak: 101,
+      capped: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops at the page cap and reports the streak as capped", async () => {
+    fetchMock.mockResolvedValue(ghResponse(manyRuns(100, ON_DATE))); // endless successes
+
+    expect(await getWorkflowPassStreak("repo", "u1", 42)).toEqual({
+      streak: 500,
+      capped: true,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it("returns a zero streak for a 404 (workflow removed / no runs)", async () => {
+    fetchMock.mockResolvedValue(ghResponse([], 404));
+
+    expect(await getWorkflowPassStreak("repo", "u1", 42)).toEqual({
+      streak: 0,
+      capped: false,
+    });
+  });
+
+  it("throws on other GitHub API errors", async () => {
+    fetchMock.mockResolvedValue(ghResponse([], 403));
+
+    await expect(getWorkflowPassStreak("repo", "u1", 42)).rejects.toThrow(/GitHub API error/);
   });
 });
 

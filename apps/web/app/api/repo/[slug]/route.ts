@@ -5,6 +5,7 @@ import { z } from 'zod';
 // Internal utility imports
 import { getUserRepo, removeUserRepo, deleteWorkflows } from '@/lib/db-storage';
 import { withAuth } from '@/lib/auth-middleware';
+import { RepoDetailResponse, RepoDeleteResponse } from '@/lib/api-schemas';
 
 // ============================================================================
 // Validation Schemas
@@ -14,43 +15,6 @@ import { withAuth } from '@/lib/auth-middleware';
  * Zod schema for repository slug parameter validation
  */
 const slugSchema = z.string().min(1, 'Repository slug is required');
-
-/**
- * Zod schema for GET repository response validation
- */
-const repositoryResponseSchema = z.object({
-  success: z.boolean(),
-  repo: z.object({
-    id: z.number().optional(),
-    slug: z.string(),
-    repoPath: z.string(),
-    displayName: z.string(),
-    htmlUrl: z.string(),
-    defaultBranch: z.string(),
-    avatarUrl: z.string().nullable().optional(),
-    addedAt: z.any().optional(), // Date string from database
-    updatedAt: z.any().optional() // Date string from database
-  })
-});
-
-/**
- * Zod schema for DELETE repository response validation
- */
-const deleteResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  deletedRepo: z.object({
-    id: z.number().optional(),
-    slug: z.string(),
-    repoPath: z.string(),
-    displayName: z.string(),
-    htmlUrl: z.string(),
-    defaultBranch: z.string(),
-    avatarUrl: z.string().nullable().optional(),
-    addedAt: z.any().optional(), // Date string from database
-    updatedAt: z.any().optional() // Date string from database
-  })
-});
 
 // ============================================================================
 // API Route Handlers
@@ -83,13 +47,7 @@ const deleteResponseSchema = z.object({
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 repo:
- *                   type: object
- *                   description: Repository details
+ *               $ref: '#/components/schemas/RepoDetailResponse'
  *       400:
  *         description: Bad request - Invalid slug format
  *       401:
@@ -119,7 +77,7 @@ export const GET = withAuth(async (
 
     // Validate response structure with Zod before returning
     const responseData = { success: true, repo };
-    repositoryResponseSchema.parse(responseData);
+    RepoDetailResponse.parse(responseData);
 
     return NextResponse.json(responseData);
 
@@ -165,15 +123,7 @@ export const GET = withAuth(async (
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 message:
- *                   type: string
- *                 deletedRepo:
- *                   type: object
- *                   description: Details of the deleted repository
+ *               $ref: '#/components/schemas/RepoDeleteResponse'
  *       400:
  *         description: Bad request - Invalid slug format
  *       401:
@@ -221,7 +171,7 @@ export const DELETE = withAuth(async (
       message: 'Repository removed from dashboard successfully',
       deletedRepo
     };
-    deleteResponseSchema.parse(responseData);
+    RepoDeleteResponse.parse(responseData);
     
     return NextResponse.json(responseData);
 

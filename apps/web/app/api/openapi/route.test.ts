@@ -13,7 +13,7 @@ describe("GET /api/openapi", () => {
     expect(res.status).toBe(200);
     expect(spec.openapi).toBe("3.0.0");
     expect(spec.info.title).toBe("OmniLens API");
-    expect(spec.info.version).toBe("1.0.0");
+    expect(spec.info.version).toBe("1.1.0");
     expect(Array.isArray(spec.tags)).toBe(true);
     expect(spec.tags.map((t: { name: string }) => t.name)).toEqual(
       expect.arrayContaining(["Repositories", "Workflows", "Admin", "Status"]),
@@ -30,6 +30,7 @@ describe("GET /api/openapi", () => {
         "/api/repo/{slug}",
         "/api/workflow/{slug}",
         "/api/workflow/{slug}/overview",
+        "/api/workflow/{slug}/jobs",
         "/api/admin/users",
         "/api/health",
       ]),
@@ -49,8 +50,8 @@ describe("GET /api/openapi", () => {
       in: "cookie",
     });
     expect(spec.components.securitySchemes.adminTokenAuth).toMatchObject({
-      type: "apiKey",
-      in: "header",
+      type: "http",
+      scheme: "bearer",
     });
   });
 

@@ -8,6 +8,7 @@ import { withAuth } from '@/lib/auth-middleware';
 import { makeGitHubRequest } from '@/lib/github-auth';
 import { fetchWorkflowDataForNewRepo, type WorkflowData } from '@/lib/repo-workflow-fetch';
 import { slugFromRepoPath } from '@/lib/utils';
+import { AddRepoRequest, AddRepoResponse } from '@/lib/api-schemas';
 
 // ============================================================================
 // Type Definitions
@@ -22,21 +23,6 @@ interface GitHubRepoResponse {
     avatar_url: string;
   };
 }
-
-// ============================================================================
-// Validation Schemas
-// ============================================================================
-
-/**
- * Zod schema for adding a repository request body
- */
-const addRepoSchema = z.object({
-  repoPath: z.string().min(1, 'Repository path is required'),
-  displayName: z.string().min(1, 'Display name is required'),
-  htmlUrl: z.string().url('Valid HTML URL is required'),
-  defaultBranch: z.string().min(1, 'Default branch is required'),
-  avatarUrl: z.string().url('Valid avatar URL is required').optional()
-});
 
 // ============================================================================
 // API Route Handlers
@@ -62,54 +48,14 @@ const addRepoSchema = z.object({
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required:
- *               - repoPath
- *               - displayName
- *               - htmlUrl
- *               - defaultBranch
- *             properties:
- *               repoPath:
- *                 type: string
- *                 description: Repository path in owner/repo format
- *                 example: "owner/repo"
- *               displayName:
- *                 type: string
- *                 description: Display name for the repository
- *                 example: "My Repository"
- *               htmlUrl:
- *                 type: string
- *                 format: uri
- *                 description: Full GitHub URL to the repository
- *                 example: "https://github.com/owner/repo"
- *               defaultBranch:
- *                 type: string
- *                 description: Default branch name
- *                 example: "main"
- *               avatarUrl:
- *                 type: string
- *                 format: uri
- *                 description: URL to repository avatar image (optional)
- *                 example: "https://avatars.githubusercontent.com/u/123456"
+ *             $ref: '#/components/schemas/AddRepoRequest'
  *     responses:
  *       200:
  *         description: Repository added successfully
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 repo:
- *                   type: object
- *                   description: Repository object that was added
- *                 workflowData:
- *                   type: object
- *                   nullable: true
- *                   description: Initial workflow data if available
- *                 message:
- *                   type: string
+ *               $ref: '#/components/schemas/AddRepoResponse'
  *       400:
  *         description: Bad request - Invalid data or maximum repository limit reached
  *       401:
@@ -127,7 +73,7 @@ export const POST = withAuth(async (request: NextRequest, _context, authData) =>
   try {
     // Parse and validate request body
     const body = await request.json();
-    const { repoPath, displayName, htmlUrl, defaultBranch, avatarUrl } = addRepoSchema.parse(body);
+    const { repoPath, displayName, htmlUrl, defaultBranch, avatarUrl } = AddRepoRequest.parse(body);
 
     // Validate repository exists on GitHub before adding (using user's GitHub token)
     try {
@@ -209,14 +155,16 @@ export const POST = withAuth(async (request: NextRequest, _context, authData) =>
       }
 
       // Return success response with repository and workflow data (if available)
-      return NextResponse.json({
+      const responseData = {
         success: true,
         repo: newRepo,
         workflowData,
         message: workflowData
           ? 'Repository added to dashboard successfully with workflow data'
           : 'Repository added to dashboard successfully'
-      });
+      };
+      AddRepoResponse.parse(responseData);
+      return NextResponse.json(responseData);
     } catch (error) {
       // Handle GitHub token errors specifically
       if (error instanceof Error && error.message.includes('GitHub access token not found')) {

@@ -1,6 +1,8 @@
 // External library imports
 import { NextResponse } from 'next/server';
 
+import { GitHubActionsStatusResponse } from '@/lib/api-schemas';
+
 // ============================================================================
 // Type Definitions
 // ============================================================================
@@ -67,39 +69,7 @@ interface GitHubStatusResponse {
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 hasIssues:
- *                   type: boolean
- *                   description: Whether GitHub Actions has any issues
- *                 status:
- *                   type: string
- *                   enum: [operational, degraded_performance, partial_outage, major_outage]
- *                   description: Current status of GitHub Actions
- *                 message:
- *                   type: string
- *                   description: Human-readable status message
- *                 components:
- *                   type: array
- *                   items:
- *                     type: object
- *                     properties:
- *                       name:
- *                         type: string
- *                       status:
- *                         type: string
- *                       description:
- *                         type: string
- *                         nullable: true
- *                 lastUpdated:
- *                   type: string
- *                   format: date-time
- *                 source:
- *                   type: string
- *                   enum: [GitHub Status API, fallback]
- *                 error:
- *                   type: string
- *                   description: Error message if status fetch failed (only in fallback)
+ *               $ref: '#/components/schemas/GitHubActionsStatusResponse'
  *       500:
  *         description: Internal server error (fallback response still returns 200)
  */
@@ -168,6 +138,7 @@ export async function GET() {
       source: 'GitHub Status API' as const
     };
 
+    GitHubActionsStatusResponse.parse(statusInfo);
     return NextResponse.json(statusInfo, {
       headers: {
         'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
@@ -180,15 +151,17 @@ export async function GET() {
     
     // Return fallback response (assume operational when status unavailable)
     // Don't show banner when we can't fetch status - assume operational
-    return NextResponse.json({
+    const fallbackData = {
       hasIssues: false,
-      status: 'operational',
+      status: 'operational' as const,
       message: 'GitHub Actions status unavailable - assuming operational',
       components: [],
       lastUpdated: new Date().toISOString(),
       source: 'fallback' as const,
       error: error instanceof Error ? error.message : 'Unknown error'
-    }, {
+    };
+    GitHubActionsStatusResponse.parse(fallbackData);
+    return NextResponse.json(fallbackData, {
       status: 200, // Don't fail the request, just return unknown status
       headers: {
         'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',

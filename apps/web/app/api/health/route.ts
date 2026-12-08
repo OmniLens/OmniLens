@@ -1,6 +1,8 @@
 // External library imports
 import { NextResponse } from 'next/server';
 
+import { HealthResponse, HealthErrorResponse } from '@/lib/api-schemas';
+
 // ============================================================================
 // Route Configuration
 // ============================================================================
@@ -33,46 +35,24 @@ export const dynamic = 'force-dynamic';
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 status:
- *                   type: string
- *                   enum: [healthy]
- *                   description: Health status
- *                 timestamp:
- *                   type: string
- *                   format: date-time
- *                   description: Current server timestamp
- *                 uptime:
- *                   type: number
- *                   description: Server uptime in seconds
- *                 version:
- *                   type: string
- *                   description: Application version
+ *               $ref: '#/components/schemas/HealthResponse'
  *       500:
  *         description: Server is unhealthy
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 status:
- *                   type: string
- *                   enum: [unhealthy]
- *                 error:
- *                   type: string
- *                 timestamp:
- *                   type: string
- *                   format: date-time
+ *               $ref: '#/components/schemas/HealthErrorResponse'
  */
 export async function GET() {
   try {
-    return NextResponse.json({
-      status: 'healthy',
+    const responseData = {
+      status: 'healthy' as const,
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       version: process.env.npm_package_version || '1.0.0'
-    }, {
+    };
+    HealthResponse.parse(responseData);
+    return NextResponse.json(responseData, {
       headers: {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',
@@ -82,10 +62,12 @@ export async function GET() {
   } catch (error: unknown) {
     // Handle health check failures
     console.error('Health check failed:', error);
-    return NextResponse.json({
-      status: 'unhealthy',
+    const errorData = {
+      status: 'unhealthy' as const,
       error: 'Health check failed',
       timestamp: new Date().toISOString()
-    }, { status: 500 });
+    };
+    HealthErrorResponse.parse(errorData);
+    return NextResponse.json(errorData, { status: 500 });
   }
 }

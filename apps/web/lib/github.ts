@@ -308,6 +308,76 @@ export async function getWorkflowRunsForDateGrouped(date: Date, repoSlug: string
     return latestRuns;
 }
 
+/** Result of a pass-streak walk over a workflow's run history. */
+export interface WorkflowPassStreak {
+  /** Consecutive successful completed runs, newest first */
+  streak: number;
+  /** True when the streak was still unbroken at the history cap */
+  capped: boolean;
+}
+
+// Conclusions that neither extend nor break a pass streak — the same set the
+// UI renders as a neutral "SKIP" label (see components/dashboard/run-ui.tsx)
+const STREAK_NEUTRAL_CONCLUSIONS = new Set(["skipped", "cancelled"]);
+
+/** How many pages of run history (100 runs each) to walk before capping the streak */
+const MAX_STREAK_PAGES = 5;
+
+// Count consecutive successful runs of a single workflow, newest first, across
+// its full run history (all branches) — not just a single day. GitHub returns
+// runs newest-first; the walk stops at the first failure-like conclusion.
+export async function getWorkflowPassStreak(
+  repoSlug: string,
+  userId: string,
+  workflowId: number
+): Promise<WorkflowPassStreak> {
+  const { token, repo } = await getRepoInfo(repoSlug, userId);
+
+  let streak = 0;
+
+  for (let page = 1; page <= MAX_STREAK_PAGES; page++) {
+    // status=completed excludes queued/in-progress runs so an active run
+    // doesn't terminate the walk
+    const res = await fetch(
+      `${API_BASE}/repos/${repo}/actions/workflows/${workflowId}/runs?status=completed&per_page=100&page=${page}`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${token}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+      }
+    );
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        return { streak: 0, capped: false }; // workflow has no runs / was removed
+      }
+      throw new Error(`GitHub API error: ${res.status} ${res.statusText}`);
+    }
+
+    const json = await res.json();
+    const runs = (json.workflow_runs ?? []) as WorkflowRun[];
+
+    for (const run of runs) {
+      if (run.conclusion === "success") {
+        streak++;
+        continue;
+      }
+      if (run.conclusion && STREAK_NEUTRAL_CONCLUSIONS.has(run.conclusion)) {
+        continue;
+      }
+      return { streak, capped: false };
+    }
+
+    if (runs.length < 100) {
+      return { streak, capped: false }; // history exhausted without a failure
+    }
+  }
+
+  return { streak, capped: true };
+}
+
 // ============================================================================
 // Workflow Metrics Calculation Utilities
 // ============================================================================

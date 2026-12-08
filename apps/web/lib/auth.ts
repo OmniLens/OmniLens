@@ -39,6 +39,7 @@ function getBaseURL(): string {
 const baseURL = getBaseURL();
 const trustedOrigins = [
   "https://www.omnilens.xyz", // Production
+  "https://omnilens.xyz", // Production apex
   "http://localhost:3000", // Local development
   "https://omnilens-*-christopher-zeuchs-projects.vercel.app", // Vercel preview pattern
   ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []), // Current deployment

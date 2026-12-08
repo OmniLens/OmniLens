@@ -5,30 +5,13 @@ import { z } from 'zod';
 // Internal utility imports
 import { loadUserAddedRepos, type Repository } from '@/lib/db-storage';
 import { withAuth } from '@/lib/auth-middleware';
+import { RepoListResponse } from '@/lib/api-schemas';
 
 export const dynamic = 'force-dynamic';
 
 // ============================================================================
 // Type Definitions & Validation Schemas
 // ============================================================================
-
-/**
- * Zod schema for individual repository in response
- */
-const repositorySchema = z.object({
-  slug: z.string(),
-  repoPath: z.string(),
-  displayName: z.string(),
-  avatarUrl: z.string().nullable(),
-  htmlUrl: z.string().optional()
-});
-
-/**
- * Zod schema for repositories list response
- */
-const repositoriesResponseSchema = z.object({
-  repositories: z.array(repositorySchema)
-});
 
 // ============================================================================
 // API Route Handlers
@@ -54,27 +37,7 @@ const repositoriesResponseSchema = z.object({
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 repositories:
- *                   type: array
- *                   items:
- *                     type: object
- *                     properties:
- *                       slug:
- *                         type: string
- *                         description: Repository slug identifier
- *                       displayName:
- *                         type: string
- *                         description: Display name of the repository
- *                       avatarUrl:
- *                         type: string
- *                         nullable: true
- *                         description: URL to repository avatar image
- *                       htmlUrl:
- *                         type: string
- *                         nullable: true
- *                         description: URL to repository on GitHub
+ *               $ref: '#/components/schemas/RepoListResponse'
  *       401:
  *         description: Unauthorized - Authentication required
  *       500:
@@ -96,7 +59,7 @@ export const GET = withAuth(async (request: NextRequest, _context, authData) => 
 
     // Validate response structure with Zod before returning
     const responseData = { repositories: allRepos };
-    repositoriesResponseSchema.parse(responseData);
+    RepoListResponse.parse(responseData);
 
     return NextResponse.json(responseData, {
       headers: {

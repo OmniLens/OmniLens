@@ -19,6 +19,11 @@ const nextConfig = {
   images: {
     qualities: [100, 75],
   },
+  // /api/openapi reads openapi.yml off disk at runtime; make sure the build
+  // output tracer ships it alongside that route.
+  outputFileTracingIncludes: {
+    '/api/openapi': ['./openapi.yml'],
+  },
 };
 
 export default withSentryConfig(nextConfig, {
